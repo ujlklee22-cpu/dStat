@@ -26,7 +26,7 @@ header p{margin:0;color:var(--mut);max-width:62ch}
 .st:first-child::before{left:13px}.st:last-child::before{right:auto;width:13px}
 .st::after{content:"";position:absolute;box-sizing:border-box;top:0;left:0;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
 .st b{display:block;font-size:15px}.st span{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}
-main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);box-sizing:content-box} /* 머리글(.in)과 같은 왼쪽 선: 최대 너비 1240px를 안쪽 내용 기준으로 */
 #split{display:none}
 @media(min-width:1020px){main{grid-template-columns:minmax(0,var(--lw,380px)) 76px minmax(0,1fr);column-gap:0}
   #split{display:block;position:relative;cursor:col-resize;touch-action:none;outline:none}
