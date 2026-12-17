@@ -23,7 +23,11 @@ header p{margin:0;color:var(--mut);max-width:62ch}
 .route{display:flex;align-items:flex-start;margin-top:22px;gap:0}
 .st{flex:1;position:relative;padding-top:38px;font-size:14px;line-height:1.4}
 .st::before{content:"";position:absolute;top:9px;left:0;right:0;height:8px;background:var(--c)}
-.st:first-child::before{left:13px}.st:last-child::before{right:auto;width:13px}
+.st:first-child::before{left:13px}
+/* 마지막 정류장은 폭 0으로 오른쪽 끝에 두어, 노선이 본문 너비 전체(왼쪽 끝~오른쪽 끝)를 채우게 함 */
+.route .st:last-child{flex:0 0 0;overflow:visible}.route .st:nth-last-child(2)::before{right:0}
+.route{padding-right:26px}.route .st:last-child::before{display:none}
+.route .st:last-child b,.route .st:last-child span{width:max-content;max-width:30vw;transform:translateX(calc(26px - 100%));text-align:right;padding-right:0}
 .st::after{content:"";position:absolute;box-sizing:border-box;top:0;left:0;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
 .st b{display:block;font-size:15px}.st span{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}
 main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);box-sizing:content-box} /* 머리글(.in)과 같은 왼쪽 선: 최대 너비 1240px를 안쪽 내용 기준으로 */
