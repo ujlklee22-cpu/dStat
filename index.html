@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dStat 통계 분석</title>
+<meta name="claude:search" content="데이터를 올리거나 붙여넣으면 먼저 결측값, 이상치, 표기 오류, 중복 행을 탐색해 정제가 필요한지와 가능한 분석을 알려 주고, 정제 방법(결측값 채우기, 이상치 처리, 표준화·정규화·로그 변환 등)을 아이콘으로 골라 적용할 수 있습니다. 여러 파일을 한꺼번에 불러와 한 파일에 적용한 정제와 분석 과정을 다른 파일에 그대로 적용할 수도 있습니다. 이어서 기술통계, 빈도분석, 상관분석, t-검정, 분산분석, 회귀분석, 카이제곱 검정, 비모수 검정, 텍스트 단어 빈도와 워드클라우드, k-평균 군집분석, 주성분분석 같은 분석이 아이콘으로 나열되고, 아이콘을 누르면 보고서와 결과 데이터 파일이 결과 패널에 나오고, 분석마다 상자그림·바이올린·히스토그램·원그래프·히트맵·바이플롯 같은 그래프 종류를 골라 볼 수 있는 웹 통계 도구입니다. SPSS나 jamovi 같은 통계 프로그램을 브라우저에서 간단히 쓰는 형태이며, 흰 바탕에 지하철 노선도 색을 씁니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#101114,#eef0f3);--mut:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e6ea,#272d37);--card:light-dark(#f5f6f8,#161b22);--red:light-dark(#e6261f,#ff5a4e);--blue:light-dark(#0a5cff,#5b8fff);--amber:#ffb400;--green:light-dark(#00a05a,#2bc47c);--violet:light-dark(#7a4cff,#9d7bff);--teal:light-dark(#00a3c4,#33c3e0);--gray:light-dark(#8a8f98,#6b7280)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+pre,.scroll{overflow-x:auto}
+header{border-bottom:1px solid var(--line)}
+header .in,main{max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+h1 small{font-size:.42em;font-weight:600;color:var(--mut);letter-spacing:0;margin-left:10px}
+header p{margin:0;color:var(--mut);max-width:62ch}
+.route{display:flex;align-items:flex-start;margin-top:22px;gap:0}
+.st{flex:1;position:relative;padding-top:38px;font-size:14px;line-height:1.4}
+.st::before{content:"";position:absolute;top:9px;left:0;right:0;height:8px;background:var(--c)}
+.st:first-child::before{left:13px}.st:last-child::before{right:auto;width:13px}
+.st::after{content:"";position:absolute;box-sizing:border-box;top:0;left:0;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
+.st b{display:block;font-size:15px}.st span{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}
+main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1020px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+#steps,#anaWrap{display:grid;gap:28px;align-content:start}
+[hidden]{display:none!important}
+h2{font-size:22px;margin:0 0 12px;display:flex;align-items:center;gap:10px;font-weight:800}
+h2::before{content:"";width:16px;height:16px;border-radius:50%;border:4px solid var(--c);flex:none}
+#dataSec{--c:var(--blue)}#exSec{--c:var(--teal)}#clSec{--c:var(--violet)}#anaSec{--c:var(--amber)}#resSec{--c:var(--red)}
+button.st{display:block;border:0;border-radius:0;background:none;padding:38px 0 0;line-height:1.4;min-height:44px;text-align:left;font-weight:400;color:var(--ink)}
+button.st[aria-current=step]::after{background:var(--c)}
+button.st[aria-current=step] b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:var(--c)}
+.an:disabled{opacity:.5;cursor:not-allowed}.an:disabled:hover{border-color:var(--line)}
+.an .tag{grid-column:2;justify-self:start;font-size:12px;font-weight:700;color:var(--bg);background:var(--c);border-radius:6px;padding:1px 7px}
+.an.rec{border-color:var(--c)}
+.sev{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;color:#fff;white-space:nowrap}
+.sev.fix{background:var(--red)}.sev.check{background:light-dark(#b07800,#ffb400);color:light-dark(#fff,#111)}.sev.info{background:var(--gray)}
+.mini{min-height:36px;padding:3px 10px;font-size:13px;border-width:1px;margin:2px 4px 2px 0}
+.issues td{white-space:normal;vertical-align:top}
+.avail{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px 16px;margin:6px 0 0;padding:0;list-style:none}
+.avail li{display:flex;gap:8px;align-items:flex-start;font-size:15px}
+.avail li i{font-style:normal;font-weight:800;flex:none;width:20px;color:var(--green)}
+.avail li.no{color:var(--mut)}.avail li.no i{color:var(--red)}
+.avail small{display:block;font-size:13px;color:var(--mut)}
+.avail button{all:unset;cursor:pointer;font-weight:600;border-bottom:2px solid var(--c)}
+.avail button:focus-visible{outline:3px solid var(--blue)}
+#clog{padding-left:22px;margin:6px 0}#clog li{margin:3px 0}
+#prev td.na{background:color-mix(in srgb,var(--amber) 22%,transparent)}
+#prev td.bad{background:color-mix(in srgb,var(--red) 22%,transparent)}
+.verdict{border-left:8px solid var(--c);padding:4px 0 4px 14px;margin-bottom:16px}
+.verdict h3{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0;font-weight:800}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri,.btn.pri{background:var(--ink);color:var(--bg)}
+button:focus-visible,.btn:focus-within,select:focus-visible,textarea:focus-visible,.chip:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:14px;margin-top:12px;color:var(--mut);font-size:14px;text-align:center}
+#drop.over{border-color:var(--blue);color:var(--blue)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
+textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,Menlo,monospace;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
+#dinfo{margin:14px 0 8px;font-weight:600}
+.mut{color:var(--mut);font-size:14px}
+.types{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.types button{min-height:36px;padding:4px 10px;font-size:14px;border-width:1px;border-color:var(--line);font-weight:400}
+.types button i{font-style:normal;font-weight:700;color:var(--c)}
+.types button[data-t=num]{--c:var(--blue)}.types button[data-t=cat]{--c:var(--green)}.types button[data-t=ord]{--c:var(--violet)}.types button[data-t=txt]{--c:var(--teal)}
+#prev td.t{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.gh{grid-column:1/-1;margin-top:12px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;border-bottom:3px solid var(--c);padding-bottom:4px}
+.gh:first-child{margin-top:0}.gh h3{font-size:17px;margin:0}.gh span{font-size:13px;color:var(--mut)}
+.cell{position:relative;display:grid}.cell .an{padding-right:40px}
+.hb{position:absolute;top:6px;right:6px;min-height:34px;width:34px;padding:0;border-radius:50%;border-width:1px;border-color:var(--line);font-size:14px;color:var(--mut);background:var(--bg)}
+.hb:hover{border-color:var(--ink);color:var(--ink)}
+dialog{max-width:min(820px,94vw);width:100%;border:0;border-radius:16px;padding:24px;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{font-size:24px;margin:0 0 8px;line-height:1.15}dialog h4,.help h4{margin:14px 0 2px;font-size:15px}dialog p,.help p{margin:4px 0}
+.help{background:var(--card);border-radius:14px;padding:6px 14px;margin:0 0 12px}.help[open]{padding-bottom:14px}
+.more{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}.more summary{color:var(--blue)}
+.fx ol{padding-left:22px;margin:6px 0}.fx li{margin:5px 0}
+pre.code{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:440px;overflow:auto;white-space:pre;margin:8px 0 0}
+.fl{display:grid;gap:6px;margin:12px 0}.fi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.fi button.fsel{justify-content:flex-start;text-align:left;border-width:2px;border-color:var(--line);font-weight:400;display:block;padding:6px 12px}
+.fi button.fsel[aria-current=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))}
+.fi button.fsel b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fi button.fsel span{font-size:13px;color:var(--mut)}
+.fi .fx2{min-height:44px;width:44px;padding:0;border-width:1px;border-color:var(--line);color:var(--mut)}
+#batchSec{--c:var(--blue)}.bfile{border-top:1px solid var(--line);padding:10px 0}.bfile h4{margin:0 0 4px}
+.bfile ul{margin:4px 0;padding-left:20px}.bfile li{margin:3px 0}.bfile .err{padding:4px 8px;display:inline;border-width:1px}
+.recipe{padding-left:22px;margin:6px 0}
+.svg.wc{max-width:760px;margin:0 auto}
+.avh{margin:14px 0 2px;font-size:14px;color:var(--mut)}
+.wl{display:flex;flex-wrap:wrap;gap:6px}.wl span{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:14px}.wl b{color:var(--c)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:13px}
+td.n,th.n{text-align:right}
+#prev{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#prev th{position:sticky;top:0;background:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:10px}
+.an{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;text-align:left;align-items:center;justify-content:stretch;border:2px solid var(--line);border-radius:14px;padding:12px;font-weight:400;min-height:76px}
+.an .ic{grid-row:span 2;width:44px;height:44px;border-radius:50%;border:3px solid var(--c);display:grid;place-items:center;color:var(--c)}
+.an svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.an b{font-size:15px;line-height:1.2}.an span{font-size:13px;color:var(--mut);line-height:1.3}
+.an:hover{border-color:var(--c)}
+.an[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--bg))}
+.an[aria-pressed=true] .ic{background:var(--c);color:var(--bg)}
+#opts{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;padding:14px;background:var(--card);border-radius:14px;margin-bottom:18px}
+#opts:empty{display:none}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;max-width:100%}
+fieldset{border:0;padding:0;margin:0;flex-basis:100%}
+legend{font-size:13px;color:var(--mut);font-weight:600;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:2px solid var(--line);border-radius:999px;cursor:pointer;font-size:14px;background:var(--bg)}
+.chip:has(input:checked){border-color:var(--ink);font-weight:600}
+.chip input{accent-color:var(--ink);width:16px;height:16px;margin:0}
+#report h3{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 14px;font-weight:800}
+#report h4{font-size:16px;margin:22px 0 6px}
+#report p{max-width:72ch;margin:8px 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 18px}
+.figs div{border-top:6px solid var(--c);padding-top:6px}
+.figs b{display:block;font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.figs span{font-size:13px;color:var(--mut)}
+.notes{padding-left:20px;color:var(--mut);font-size:14px}
+.err{padding:14px;border-radius:12px;background:color-mix(in srgb,var(--red) 12%,var(--bg));border:2px solid var(--red)}
+.ch{margin:8px 0 10px}
+.mr{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(4.5em,auto);gap:10px;align-items:center;font-size:14px;min-height:30px}
+.mr>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr>em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;color:var(--mut)}
+.tr{position:relative;height:28px}
+.tr::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;background:var(--line)}
+.tr i{position:absolute;top:11px;height:6px;background:var(--c);opacity:.55;border-radius:3px}
+.tr b{position:absolute;top:6px;width:16px;height:16px;border-radius:50%;background:var(--c);border:3px solid var(--bg);transform:translateX(-50%)}
+.tr .bx{position:absolute;top:4px;height:20px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 18%,var(--bg));border-radius:3px}
+.tr .md{position:absolute;top:2px;height:24px;width:3px;background:var(--ink);transform:translateX(-50%)}
+.tr .wk{position:absolute;top:13px;height:2px;background:var(--c)}
+.tr .bar{position:absolute;top:4px;bottom:4px;left:0;background:var(--c);border-radius:0 4px 4px 0}
+.ax{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(4.5em,auto);gap:10px;font-size:13px;color:var(--mut)}
+.ax div{display:flex;justify-content:space-between}
+.stk{display:flex;height:28px;border-radius:4px;overflow:hidden}
+.stk i{display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff;font-weight:600;overflow:hidden}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:8px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table.mx td{text-align:center}
+.svg{width:100%;height:auto;display:block;max-width:560px}
+.svg text{fill:var(--mut);font-size:11px;font-family:inherit}
+.vz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 14px}
+.vz>span{font-size:13px;color:var(--mut);margin-right:4px}
+.vz button{min-height:36px;padding:4px 13px;border:2px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.vz button:hover{border-color:var(--mut)}
+.vz button[aria-pressed=true]{border-color:var(--c,var(--ink));background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--bg));font-weight:700}
+.vzh{margin-top:22px}
+.vzc{margin-top:-6px;gap:8px 16px}.vzc label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.vzc input[type=range]{width:110px;accent-color:var(--c,var(--ink))}.vzc output{min-width:3.2em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.vz button:disabled{opacity:.45;cursor:not-allowed}
+#vzOut{overflow-x:auto}#vzOut .ch{max-width:calc(100% * min(1,var(--vw,1)))}#vzOut .mr{min-height:calc(30px * var(--vh,1))}#vzOut .svg{margin-bottom:4px}
+.svg.dist{max-width:780px}
+.hg.w{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.dn{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center}
+.gb{padding:3px 0}.gb i{display:block;height:10px;border-radius:2px;margin:2px 0;min-width:1px}
+.db,.lk{position:relative;height:20px}.lk{height:26px}
+.db b,.lk b{position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1.5px solid var(--ink);z-index:1}
+.db i,.lk i{position:absolute;top:2px;bottom:2px;border-radius:2px}.lk i{top:0;bottom:0;border-radius:0}
+.tr .z0{position:absolute;top:0;bottom:0;border-left:1.5px dashed var(--ink);opacity:.6}
+.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px;padding-top:16px;border-top:1px solid var(--line)}
+#rhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+footer .in{max-width:1240px;margin:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.mr,.ax{grid-template-columns:minmax(0,6em) minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:no-preference){.an,button{transition:border-color .15s,background .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>dStat<small>통계 분석</small></h1>
+<p>데이터를 넣으면 먼저 탐색해서 정제가 필요한지와 가능한 분석을 알려 드립니다. 정제 방법과 분석을 아이콘으로 고르면 보고서와 결과 데이터 파일이 만들어집니다. 모든 계산은 브라우저 안에서만 이루어지며 데이터는 어디에도 전송되지 않습니다.</p>
+<nav class="route" aria-label="진행 단계">
+<button type="button" class="st" data-step="data" style="--c:var(--blue)"><b>데이터</b><span id="s1">불러오는 중</span></button>
+<button type="button" class="st" data-step="explore" style="--c:var(--teal)"><b>탐색</b><span id="sx">대기</span></button>
+<button type="button" class="st" data-step="clean" style="--c:var(--violet)"><b>정제</b><span id="sc">대기</span></button>
+<button type="button" class="st" data-step="analyze" style="--c:var(--red)"><b>분석·결과</b><span id="s2">선택 전</span></button>
+</nav>
+</div></header>
+
+<main class="band">
+<section id="dataSec" aria-labelledby="h-data">
+<h2 id="h-data">데이터</h2>
+<div class="row">
+<label class="btn pri" for="file">파일 열기 (여러 개 가능)<input id="file" type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.xls"></label>
+<button id="sample" type="button">예시 데이터</button>
+</div>
+<div id="drop">CSV · TSV · Excel(.xlsx) 파일을 여기에 끌어다 놓으세요. 여러 파일을 한꺼번에 놓아도 됩니다.<br>첫 행은 변수 이름이어야 합니다.</div>
+<details id="pasteBox"><summary>엑셀이나 표에서 복사해 붙여넣기</summary>
+<textarea id="paste" placeholder="엑셀에서 범위를 복사해 붙여넣으세요 (첫 행은 변수 이름)"></textarea>
+<div class="row" style="margin-top:8px"><button id="pasteGo" type="button">이 데이터 사용</button></div>
+</details>
+<p class="mut" id="dnote" aria-live="polite"></p>
+<div id="files"></div>
+<div id="dinfo"></div>
+<div class="mut">변수 유형은 수치(측정값), 범주(이름·구분), 서열(순서가 있는 단계), 텍스트(자유 응답) 네 가지이며, 누를 때마다 바뀝니다. 미리보기에서 노란 칸은 빈 값, 빨간 칸은 숫자가 아닌 값입니다.</div>
+<div class="types" id="types"></div>
+<div id="prev"></div>
+</section>
+
+<div id="steps">
+<section id="exSec" aria-labelledby="h-ex">
+<h2 id="h-ex">데이터 탐색</h2>
+<div id="explore"></div>
+</section>
+
+<section id="clSec" aria-labelledby="h-cl" hidden>
+<h2 id="h-cl">데이터 정제</h2>
+<div class="verdict" id="clHead"></div>
+<div id="clIss"></div>
+<div class="row" style="margin-bottom:14px">
+<label class="fld">적용 대상<select id="clTarget"></select></label>
+<label class="fld">채울 값 (특정 값으로 채우기)<input id="clVal" type="text" placeholder="예: 0, 모름" autocomplete="off" style="font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;width:12em"></label>
+<button type="button" id="undo" class="mini" style="min-height:44px">되돌리기</button>
+<button type="button" id="reset" class="mini" style="min-height:44px">원본으로</button>
+</div>
+<div class="grid" id="cgrid"></div>
+<h4 style="margin:22px 0 4px">정제 기록</h4>
+<ol id="clog"></ol>
+<div class="acts">
+<button type="button" id="goA" class="pri">분석 단계로</button>
+<button type="button" id="dX" hidden>정제된 데이터 (.xlsx)</button>
+<button type="button" id="dC" hidden>정제된 데이터 (.csv)</button>
+</div>
+<p class="mut" id="cnote"></p>
+</section>
+
+<div id="anaWrap" hidden>
+<section id="anaSec" aria-labelledby="h-ana">
+<h2 id="h-ana">분석 선택</h2>
+<p class="mut" style="margin-top:-6px">변수 유형별로 쓸 수 있는 방법을 묶었습니다. 카드의 ? 를 누르면 방법 설명을 볼 수 있습니다.</p>
+<div class="grid" id="grid"></div>
+</section>
+
+<section id="resSec" aria-labelledby="h-res" aria-live="polite">
+<div id="rhead"><h2 id="h-res">결과</h2><span class="mut" id="rmeta"></span></div>
+<details id="helpBox" class="help"></details>
+<div id="opts"></div>
+<div id="report"><p class="mut">위에서 분석을 고르세요.</p></div>
+<div class="acts">
+<button id="bX" type="button" class="pri" hidden>결과 파일 (.xlsx)</button>
+<button id="bC" type="button" hidden>결과 파일 (.csv)</button>
+<button id="bH" type="button" hidden>보고서 (.html)</button>
+<button id="bK" type="button">결과표 복사</button>
+</div>
+<p class="mut" id="note"></p>
+</section>
+
+<section id="batchSec" aria-labelledby="h-batch">
+<h2 id="h-batch">다른 파일에 같은 과정 적용</h2>
+<div id="batch"></div>
+</section>
+</div>
+</div>
+</main>
+<dialog id="dlg" aria-labelledby="dlgT"><div id="dlgB"></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" id="dlgX" class="pri">닫기</button></div></dialog>
+<footer class="band"><div class="in">dStat · 오픈소스 브라우저 통계 도구. 결측값은 정제하지 않으면 분석마다 해당 변수에서 제외합니다(쌍별·목록별). 유의수준은 0.05 기준입니다.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/jstat@1.9.6/dist/jstat.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const E=m=>new Error(m);
+let D=null,cur=null,opts={},last=null,dl=null,step='explore',hst=[],log=[],PR=null,clHi=null,steps=[],types={},ran={},FILES=[],act=-1,BR=null;
+
+/* ---------- 데이터 읽기 ---------- */
+const MISS=/^(|na|n\/a|nan|null|none|-|\.|#n\/a)$/i;
+const miss=v=>v==null||MISS.test(String(v).trim());
+function toNum(v){if(typeof v=='number')return isFinite(v)?v:NaN;if(miss(v))return NaN;const s=String(v).trim().replace(/,/g,'');return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?parseFloat(s):NaN}
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  const first=text.split(/\r?\n/)[0];
+  const d=['\t',',',';'].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch=='"'){if(text[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch=='"'&&f==='')q=true;
+    else if(ch==d){row.push(f);f=''}
+    else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&text[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=ch}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(c=>String(c).trim()!==''));
+}
+const natural=(a,b)=>{const x=toNum(a),y=toNum(b);return !isNaN(x)&&!isNaN(y)?x-y:String(a).localeCompare(String(b),'ko',{numeric:true})};
+function setData(rows,name,sample,show){
+  if(!rows||rows.length<3){dmsg(`${name}: 데이터는 변수 이름 행과 값 2행 이상이 필요합니다.`,true);return false}
+  const w=amax(rows.map(r=>r.length));
+  const seen={};
+  const names=Array.from({length:w},(_,i)=>{let h=String(rows[0][i]??'').trim()||'변수'+(i+1);if(seen[h]){seen[h]++;h=h+'_'+seen[h]}else seen[h]=1;return h});
+  const body=rows.slice(1);
+  const cols=names.map((nm,j)=>{const raw=body.map(r=>r[j]==null?'':String(r[j]).trim());return{name:nm,raw,type:detect(raw)}}).filter(c=>c.raw.some(v=>!miss(v)));
+  let nm=name,k=2;while(FILES.some(F=>F.D.name==nm))nm=`${name} (${k++})`;
+  FILES.push({D:{name:nm,cols,n:body.length,sample},opts:{},hst:[],log:[],steps:[],types:{},ran:{},cur:null});
+  if(show!==false)activate(FILES.length-1);else renderFiles();
+  return true;
+}
+function stash(){if(act>=0&&FILES[act])Object.assign(FILES[act],{D,hst,log,steps,opts,cur,types,ran})}
+function load(i){act=i;({D,hst,log,steps,opts,cur,types,ran}=FILES[i])}
+function activate(i){stash();load(i);last=null;PR=null;clHi=null;
+  $('#report').innerHTML='<p class=mut>위에서 분석을 고르세요.</p>';$('#rmeta').textContent='';
+  renderFiles();renderData();go(step=='analyze'?'analyze':'explore')}
+function withFile(i,fn){const prev=act;stash();load(i);PR=null;try{return fn()}finally{stash();load(prev);PR=null}}
+function renderFiles(){
+  $('#files').innerHTML=FILES.length>1?`<div class=fl role=list aria-label="불러온 파일">${FILES.map((F,i)=>`<div class=fi role=listitem><button type=button class=fsel data-f=${i} aria-current=${i==act}><b>${esc(F.D.name)}</b><span>${F.D.n}행 · ${F.D.cols.length}개 변수${(i==act?log:F.log).length?` · 정제 ${(i==act?log:F.log).length}단계`:''}</span></button><button type=button class=fx2 data-x=${i} aria-label="${esc(F.D.name)} 닫기">✕</button></div>`).join('')}</div>`:'';
+  if(step=='analyze')renderBatch()}
+const SCALES=[['매우 그렇지 않다','그렇지 않다','보통이다','그렇다','매우 그렇다'],['전혀 그렇지 않다','그렇지 않다','보통이다','그렇다','매우 그렇다'],['매우 불만족','불만족','보통','만족','매우 만족'],['매우 나쁨','나쁨','보통','좋음','매우 좋음'],['매우 낮음','낮음','보통','높음','매우 높음'],['하','중하','중','중상','상'],['저','중','고'],['초졸','중졸','고졸','대졸','대학원졸'],['초등학교','중학교','고등학교','대학교','대학원'],['전혀 안 함','가끔','자주','항상'],['very low','low','medium','high','very high'],['strongly disagree','disagree','neutral','agree','strongly agree'],['never','rarely','sometimes','often','always']];
+function scaleOf(vals){const u=[...new Set(vals)];if(u.length<2)return null;for(const sc of SCALES)if(u.every(v=>sc.includes(v)))return sc.filter(v=>u.includes(v));return null}
+function detect(raw){const ne=raw.filter(v=>!miss(v)),nn=ne.filter(v=>!isNaN(toNum(v))),u=new Set(ne).size;if(!ne.length)return'cat';
+  if(nn.length/ne.length>=.9&&u>2){const x=nn.map(toNum);return u<=7&&x.every(v=>Number.isInteger(v)&&v>=0&&v<=10)?'ord':'num'}
+  if(scaleOf(ne))return'ord';
+  const len=ne.reduce((a,v)=>a+v.length,0)/ne.length,sp=ne.reduce((a,v)=>a+(v.match(/\s/g)||[]).length,0)/ne.length;
+  return len>=12&&sp>=2&&u>=Math.min(10,ne.length*.3)?'txt':'cat'}
+const numx=v=>{const m=String(v).replace(/,/g,'').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i);return m?parseFloat(m[0]):NaN};
+const col=n=>{const c=D.cols.find(c=>c.name==n);if(!c)throw E(`변수 '${n}'을(를) 찾을 수 없습니다.`);return c};
+let VER=0;const bump=()=>{VER++};
+const memo=(c,k,f)=>{const m=c._m&&c._m.v==VER?c._m:(c._m={v:VER});return k in m?m[k]:(m[k]=f())};
+const nums=n=>{const c=col(n);return memo(c,'num',()=>c.raw.map(toNum))};
+const cats=n=>{const c=col(n);return memo(c,'cat',()=>c.raw.map(v=>miss(v)?null:v))};
+const levels=n=>{if(!n)return[];const c=col(n);return [...memo(c,'lv'+c.type,()=>{const v=[...new Set(cats(n).filter(x=>x!=null))];if(c.type=='ord'){const sc=scaleOf(v);if(sc)return sc}return v.sort(natural)})]};
+const byT=(...t)=>D.cols.filter(c=>t.includes(c.type)).map(c=>c.name);
+const O_=()=>byT('ord'),R_=()=>byT('ord','num'),T_=()=>byT('txt');
+function rankv(n){const c=col(n);if(c.type!='ord')return nums(n);const L=levels(n);return c.raw.map(v=>{const i=L.indexOf(v);return i<0?NaN:i+1})}
+function rankAvg(a){const ix=a.map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]),r=Array(a.length);let T=0;for(let i=0;i<ix.length;){let j=i;while(j+1<ix.length&&ix[j+1][0]==ix[i][0])j++;const rr=(i+j)/2+1;for(let k=i;k<=j;k++)r[ix[k][1]]=rr;const t=j-i+1;T+=t**3-t;i=j+1}return{r,T}}
+const pZ=z=>isFinite(z)?jStat.erfc(Math.abs(z)/Math.SQRT2):0;
+const TL={num:'수치',cat:'범주',ord:'서열',txt:'텍스트'};
+const N_=()=>D.cols.filter(c=>c.type=='num').map(c=>c.name);
+const C_=()=>byT('cat','ord');
+
+/* ---------- 통계 함수 ---------- */
+const sum=a=>{let s=0;for(const x of a)s+=x;return s};
+const amax=a=>{let m=-Infinity;for(const v of a)if(v>m)m=v;return m},amin=a=>{let m=Infinity;for(const v of a)if(v<m)m=v;return m};
+const mean=a=>sum(a)/a.length;
+const vari=a=>{const m=mean(a);return sum(a.map(x=>(x-m)**2))/(a.length-1)};
+const sd=a=>Math.sqrt(vari(a));
+const asc=a=>[...a].sort((x,y)=>x-y);
+const qt=(s,p)=>{const h=(s.length-1)*p,l=Math.floor(h);return s[l]+(h-l)*((s[l+1]??s[l])-s[l])};
+function moments(a){const n=a.length,m=mean(a);let m2=0,m3=0,m4=0;for(const x of a){const d=x-m;m2+=d*d;m3+=d**3;m4+=d**4}m2/=n;m3/=n;m4/=n;return{n,g1:m3/m2**1.5,g2:m4/(m2*m2)-3}}
+function skew(a){const{n,g1}=moments(a);return n>2?g1*Math.sqrt(n*(n-1))/(n-2):NaN}
+function kurt(a){const{n,g2}=moments(a);return n>3?((n+1)*g2+6)*(n-1)/((n-2)*(n-3)):NaN}
+const pT=(t,df)=>isFinite(t)?Math.min(1,jStat.ibeta(df/(df+t*t),df/2,.5)):0;
+const pF=(F,a,b)=>isFinite(F)?(F<=0?1:jStat.ibeta(b/(b+a*F),b/2,a/2)):0;
+const pX=(x,df)=>1-jStat.chisquare.cdf(x,df);
+const tc=df=>jStat.studentt.inv(.975,df);
+function pearson(x,y){const mx=mean(x),my=mean(y);let a=0,b=0,c=0;for(let i=0;i<x.length;i++){const u=x[i]-mx,v=y[i]-my;a+=u*v;b+=u*u;c+=v*v}return a/Math.sqrt(b*c)}
+function aov(gs){const all=gs.flat(),N=all.length,k=gs.length,gm=mean(all);
+  const ssb=sum(gs.map(g=>g.length*(mean(g)-gm)**2)),ssw=sum(gs.map(g=>{const m=mean(g);return sum(g.map(x=>(x-m)**2))}));
+  const df1=k-1,df2=N-k,F=(ssb/df1)/(ssw/df2);return{ssb,ssw,df1,df2,F,p:pF(F,df1,df2),N,k}}
+const levene=gs=>aov(gs.map(g=>{const md=qt(asc(g),.5);return g.map(x=>Math.abs(x-md))}));
+function groups(y,g,rk){const Y=rk?rankv(y):nums(y),G=cats(g),L=levels(g),m=new Map();Y.forEach((v,i)=>{if(isFinite(v)&&G[i]!=null){if(!m.has(G[i]))m.set(G[i],[]);m.get(G[i]).push(v)}});return new Map([...m].sort((a,b)=>L.indexOf(a[0])-L.indexOf(b[0])))}
+function inv(M){const n=M.length,A=M.map((r,i)=>[...r,...M.map((_,j)=>+(i==j))]);
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+    if(Math.abs(A[p][c])<1e-10*Math.max(1,Math.abs(M[c][c])))throw E('독립변수 사이에 완전한 공선성이 있어 회귀계수를 구할 수 없습니다. 독립변수를 줄여 보세요.');
+    [A[c],A[p]]=[A[p],A[c]];const v=A[c][c];for(let j=0;j<2*n;j++)A[c][j]/=v;
+    for(let r=0;r<n;r++)if(r!=c){const k=A[r][c];if(k)for(let j=0;j<2*n;j++)A[r][j]-=k*A[c][j]}}
+  return A.map(r=>r.slice(n))}
+const dLab=d=>{d=Math.abs(d);return d<.2?'매우 작음':d<.5?'작음':d<.8?'중간':'큼'};
+const rLab=r=>{r=Math.abs(r);return r<.1?'거의 없음':r<.3?'약함':r<.5?'중간':'강함'};
+const eLab=e=>e<.01?'매우 작음':e<.06?'작음':e<.14?'중간':'큼';
+
+/* ---------- 표시 ---------- */
+const f=(x,d=2)=>x==null||!isFinite(x)?'–':(+x).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fp=p=>p==null||!isFinite(p)?'–':p<.001?'<.001':p.toFixed(3);
+const pt=p=>p<.001?'p < .001':'p = '+p.toFixed(3);
+const sig=p=>p<.05;
+function jj(w,a,b){const s=String(w),c=s.charCodeAt(s.length-1);let t;if(c>=0xAC00&&c<=0xD7A3)t=(c-0xAC00)%28>0;else if(/[0136789lmnr]$/i.test(s))t=/[013678lmnr]$/i.test(s);else if(/[a-z2459]$/i.test(s))t=false;else return s+a+'('+b+')';return s+(t?a:b)}
+const PAL=['var(--blue)','var(--red)','var(--amber)','var(--green)','var(--violet)','var(--teal)','var(--gray)'];
+
+function niceTicks(a,b,n=5){const r=b-a||1;let s=10**Math.floor(Math.log10(r/n));const e=r/n/s;s*=e>=7.5?10:e>=3.5?5:e>=1.5?2:1;const t=[];for(let v=Math.ceil(a/s)*s;v<=b+s*1e-9;v+=s)t.push(+v.toFixed(10));return t}
+function meanChart(gs,c,nt='점은 평균, 막대는 95% 신뢰구간입니다.',z0){
+  gs=gs.map(g=>({...g,lo:isFinite(g.lo)?g.lo:g.m,hi:isFinite(g.hi)?g.hi:g.m}));
+  const lo=Math.min(...gs.map(g=>g.lo),z0?0:Infinity),hi=Math.max(...gs.map(g=>g.hi),z0?0:-Infinity),pd=(hi-lo)*.08||1,a=lo-pd,b=hi+pd,P=v=>((v-a)/(b-a)*100).toFixed(2);
+  if(FL)return colChart(gs.map(g=>g.l),gs.map(g=>[{lo:g.lo,hi:g.hi,thin:1,col:`var(--${c})`,op:.6}]),{a,b,pts:gs.map(g=>[{v:g.m,col:`var(--${c})`,t:`${g.l} ${f(g.m)}`}]),zero:z0?0:null,dash:1,note:nt,top:gs.map(g=>f(g.m)),topv:gs.map(g=>g.hi)});
+  return `<div class=ch style="--c:var(--${c})">${gs.map(g=>`<div class=mr><span title="${esc(g.l)}">${esc(g.l)}</span><div class=tr>${z0?`<span class=z0 style="left:${P(0)}%"></span>`:''}<i style="left:${P(g.lo)}%;width:${(P(g.hi)-P(g.lo)).toFixed(2)}%"></i><b style="left:${P(g.m)}%"></b></div><em>${f(g.m)}</em></div>`).join('')}<div class=ax><span></span><div><span>${f(a)}</span><span>${f(b)}</span></div><span></span></div><p class=mut>${nt}</p></div>`}
+function boxChart(bs){
+  return `<div class=ch style="--c:var(--blue)">${bs.map(b=>{const r=b.max-b.min||1,P=v=>((v-b.min)/r*100).toFixed(2);
+    return `<div class=mr><span title="${esc(b.l)}">${esc(b.l)}</span><div class=tr><span class=wk style="left:0;width:100%"></span><span class=bx style="left:${P(b.q1)}%;width:${(P(b.q3)-P(b.q1)).toFixed(2)}%"></span><span class=md style="left:${P(b.md)}%"></span><b style="left:${P(b.m)}%;width:12px;height:12px;top:8px"></b></div><em>${f(b.min,1)}–${f(b.max,1)}</em></div>`}).join('')}</div>`}
+function hbars(items,c){const mx=Math.max(...items.map(i=>i.v));
+  return `<div class=ch style="--c:var(--${c})">${items.map(i=>`<div class=mr><span title="${esc(i.l)}">${esc(i.l)}</span><div class=tr><span class=bar style="width:${(i.v/mx*100).toFixed(2)}%"></span></div><em>${i.v}${i.p!=null?` · ${f(i.p,1)}%`:''}</em></div>`).join('')}</div>`}
+function heat(v,R){
+  return `<div class="scroll ch"><table class=mx><thead><tr><th></th>${v.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${R.map((r,i)=>`<tr><th>${esc(v[i])}</th>${r.map((x,j)=>{const a=i==j?0:Math.round(Math.abs(x)*85);return `<td style="background:color-mix(in srgb,var(--${x<0?'red':'blue'}) ${a}%,transparent);${a>50?'color:#fff;font-weight:600':''}">${i==j?'1':f(x)}</td>`}).join('')}</tr>`).join('')}</tbody></table><p class=mut>파란색은 양의 상관, 빨간색은 음의 상관이며 색이 진할수록 강합니다.</p></div>`}
+function scatter(px,py,xl,yl){if(FL)[px,py,xl,yl]=[py,px,yl,xl];
+  const W=sW(420),H=sH(280),L=48,B=40,T=12,R=12,all=px.concat(py),mn=amin(all),mx=amax(all),ti=niceTicks(mn,mx),a=Math.min(mn,ti[0]),b=Math.max(mx,ti[ti.length-1]);
+  const sx=v=>L+(v-a)/(b-a)*(W-L-R),sy=v=>H-B-(v-a)/(b-a)*(H-B-T);
+  return `<svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="${esc(xl)}와 ${esc(yl)} 산점도">
+${ti.map(t=>`<line x1=${sx(t)} x2=${sx(t)} y1=${T} y2=${H-B} stroke="var(--line)"/><line x1=${L} x2=${W-R} y1=${sy(t)} y2=${sy(t)} stroke="var(--line)"/><text x=${sx(t)} y=${H-B+15} text-anchor=middle>${f(t,Math.abs(t)<10&&t%1?1:0)}</text><text x=${L-6} y=${sy(t)+4} text-anchor=end>${f(t,Math.abs(t)<10&&t%1?1:0)}</text>`).join('')}
+<line x1=${sx(a)} y1=${sy(a)} x2=${sx(b)} y2=${sy(b)} stroke="var(--ink)" stroke-dasharray="4 4" opacity=.5 />
+${px.map((x,i)=>i%Math.ceil(px.length/3000)?'':`<circle cx=${sx(x).toFixed(1)} cy=${sy(py[i]).toFixed(1)} r=3.6 fill="var(--amber)" stroke="var(--bg)" stroke-width=1 />`).join('')}
+<text x=${(L+W-R)/2} y=${H-6} text-anchor=middle>${esc(xl)}</text><text x=12 y=${(T+H-B)/2} text-anchor=middle transform="rotate(-90 12 ${(T+H-B)/2})">${esc(yl)}</text></svg><p class=mut>점선 위에 가까울수록 예측이 정확합니다.${px.length>3000?` 점이 많아 ${Math.ceil(px.length/3000)}개 중 1개만 그렸습니다.`:''}</p>`}
+function stacked(rl,cl,O){
+  if(FL)return colChart(rl,rl.map((r,i)=>{const s=sum(O[i]);let cu=0;return O[i].map((o,j)=>{const p=s?o/s*100:0,lo=cu;cu+=p;return{lo,hi:cu,col:PAL[j%PAL.length],t:`${r} · ${cl[j]} ${f(p,1)}%`,txt:p>=9?f(p,0)+'%':''}})}),{a:0,b:100,ticks:[0,25,50,75,100],tf:v=>v+'%',legend:cl.map((c,j)=>[c,PAL[j%PAL.length]]),top:rl.map((_,i)=>'n='+sum(O[i])),topv:rl.map(()=>100)});
+  return `<div class=ch>${rl.map((r,i)=>{const s=sum(O[i]);return `<div class=mr><span title="${esc(r)}">${esc(r)}</span><div class=stk>${O[i].map((o,j)=>{const p=s?o/s*100:0;return p?`<i style="width:${p.toFixed(2)}%;background:${PAL[j%PAL.length]}" title="${esc(cl[j])} ${f(p,1)}%">${p>=9?f(p,0)+'%':''}</i>`:''}).join('')}</div><em>n=${s}</em></div>`}).join('')}<div class=key>${cl.map((c,j)=>`<span><i style="background:${PAL[j%PAL.length]}"></i>${esc(c)}</span>`).join('')}</div></div>`}
+
+/* ---------- 그래프 종류 (분석마다 고를 수 있음) ---------- */
+let FL=false,VS={w:1,h:1};   // FL: 가로·세로 바꾸기, VS: 가로·세로 크기 배율 (그래프를 그리는 동안만 설정)
+const sW=w=>Math.round(w*VS.w),sH=h=>Math.round(h*VS.h);
+const trunc=(s,n)=>{s=String(s);return s.length>n?s.slice(0,n-1)+'…':s};
+const tickFmt=ts=>{const s=ts.length>1?Math.abs(ts[1]-ts[0]):1,d=(String(+s.toFixed(10)).split('.')[1]||'').length;return v=>f(v,Math.min(d,4))};
+const pc=k=>k<PAL.length?PAL[k]:`color-mix(in srgb,${PAL[k%PAL.length]} 50%,var(--bg))`;
+const keyHTML=L=>`<div class=key>${L.map(([l,c])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')}</div>`;
+/* 세로 막대 공통 엔진: S[i] = 범주 i의 막대 조각 [{lo,hi,col,slot,thin,txt,t}] */
+function colChart(cats,S,o={}){
+  const n=cats.length,m=o.slots||1,all=S.flat().flatMap(s=>[s.lo,s.hi]).concat((o.pts||[]).flat().map(p=>p.v)).filter(isFinite);
+  let a=o.a??Math.min(0,amin(all)),b=o.b??Math.max(0,amax(all));const ts=o.ticks||niceTicks(a,b);if(o.a==null)a=Math.min(a,ts[0]);if(o.b==null)b=Math.max(b,ts[ts.length-1]);const tf=o.tf||tickFmt(ts);
+  const cw=Math.max(34,m*16+18),rot=cats.some(c=>String(c).length*8>cw*VS.w),L=56,R=14,T=o.top?24:12,B=rot?86:34,W=sW(Math.min(1000,Math.max(380,n*cw+L+R))),H=sH(300),pw=(W-L-R)/n,sy=v=>H-B-(v-a)/((b-a)||1)*(H-B-T),out=[];
+  for(const t of ts){const y=sy(t).toFixed(1);out.push(`<line x1=${L} x2=${W-R} y1=${y} y2=${y} stroke="var(--line)"/><text x=${L-6} y=${+y+4} text-anchor=end>${tf(t)}</text>`)}
+  cats.forEach((c,i)=>{const x0=L+i*pw,cx=x0+pw/2;
+    for(const s of S[i]){const sw=s.thin?4:pw*.76/m,x=s.thin?cx-2:x0+pw*.12+(s.slot||0)*sw,y1=sy(Math.max(s.lo,s.hi)),y2=sy(Math.min(s.lo,s.hi));
+      out.push(`<rect x=${x.toFixed(1)} y=${y1.toFixed(1)} width=${Math.max(1,sw-(m>1?1.5:0)).toFixed(1)} height=${Math.max(0,y2-y1).toFixed(1)} fill="${s.col}"${s.op?` opacity=${s.op}`:''}>${s.t?`<title>${esc(s.t)}</title>`:''}</rect>${s.txt&&y2-y1>14?`<text x=${(x+sw/2).toFixed(1)} y=${((y1+y2)/2+4).toFixed(1)} text-anchor=middle style="fill:#fff;font-weight:600">${s.txt}</text>`:''}`)}
+    for(const p of (o.pts?.[i]||[]))out.push(`<circle cx=${cx.toFixed(1)} cy=${sy(p.v).toFixed(1)} r=6 fill="${p.col}" stroke="var(--bg)" stroke-width=2.5><title>${esc(p.t||'')}</title></circle>`);
+    if(o.top)out.push(`<text x=${cx.toFixed(1)} y=${(sy(o.topv?o.topv[i]:amax(S[i].map(s=>s.hi)))-7).toFixed(1)} text-anchor=middle>${esc(o.top[i])}</text>`);
+    out.push(rot?`<text transform="translate(${cx.toFixed(1)},${H-B+14}) rotate(-40)" text-anchor=end style="fill:var(--ink)">${esc(trunc(c,12))}<title>${esc(c)}</title></text>`:`<text x=${cx.toFixed(1)} y=${H-B+18} text-anchor=middle style="fill:var(--ink)">${esc(trunc(c,12))}</text>`)});
+  if(o.zero!=null)out.push(`<line x1=${L} x2=${W-R} y1=${sy(o.zero).toFixed(1)} y2=${sy(o.zero).toFixed(1)} stroke="var(--ink)" stroke-width=1.5${o.dash?' stroke-dasharray="5 4"':''} />`);
+  return `<svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="세로 막대 그래프">${out.join('')}</svg>${o.legend?keyHTML(o.legend):''}${o.note?`<p class=mut>${o.note}</p>`:''}`}
+function bars(items,c){return FL?colChart(items.map(i=>i.l),items.map(i=>[{lo:0,hi:i.v,col:`var(--${c})`,op:.85,t:`${i.l} ${i.v}`}]),{top:items.map(i=>String(i.v)),topv:items.map(i=>i.v)}):hbars(items,c)}
+function hist(x,name){
+  const n=x.length,k=Math.max(5,Math.min(20,Math.ceil(Math.log2(n)+1))),mn=amin(x),mx=amax(x),w=(mx-mn)/k||1,cn=Array(k).fill(0);
+  for(const v of x)cn[Math.min(k-1,Math.floor((v-mn)/w))]++;
+  const m=mean(x),s=sd(x),pk=n*w/(s*Math.sqrt(2*Math.PI)),top=Math.max(...cn,isFinite(pk)?pk:0)*1.08,W=sW(300),H=sH(FL?280:170),T=22,B=FL?8:22,Lh=FL?44:0;
+  const pv=v=>FL?T+(v-mn)/(mx-mn||1)*(H-B-T):(v-mn)/(mx-mn||1)*W,pq=c=>FL?Lh+c/top*(W-Lh-4):H-B-c/top*(H-B-T),P=(v,c)=>FL?[pq(c),pv(v)]:[pv(v),pq(c)];
+  const bw=(FL?H-B-T:W)/k;
+  const rects=cn.map((c,i)=>FL?`<rect x=${Lh} y=${(T+i*bw+1).toFixed(1)} width=${(pq(c)-Lh).toFixed(1)} height=${(bw-2).toFixed(1)} fill="var(--blue)" opacity=.75 />`:`<rect x=${(i*bw+1).toFixed(1)} y=${pq(c).toFixed(1)} width=${(bw-2).toFixed(1)} height=${(H-B-pq(c)).toFixed(1)} fill="var(--blue)" opacity=.75 />`).join('');
+  const curve=isFinite(pk)&&s>0?Array.from({length:61},(_,i)=>{const v=mn+(mx-mn)*i/60;return P(v,n*w*jStat.normal.pdf(v,m,s)).map(z=>z.toFixed(1)).join(',')}).join(' '):'';
+  const ax=FL?`<line x1=${Lh} x2=${Lh} y1=${T} y2=${H-B} stroke="var(--line)"/><text x=${Lh-4} y=${T+10} text-anchor=end>${f(mn,1)}</text><text x=${Lh-4} y=${H-B} text-anchor=end>${f(mx,1)}</text>`:`<line x1=0 x2=${W} y1=${H-B} y2=${H-B} stroke="var(--line)"/><text x=0 y=${H-6}>${f(mn,1)}</text><text x=${W} y=${H-6} text-anchor=end>${f(mx,1)}</text>`;
+  return `<div><svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="${esc(name)} 히스토그램">${rects}${curve?`<polyline points="${curve}" fill=none stroke="var(--red)" stroke-width=2.5 />`:''}${ax}<text x=0 y=14 style="fill:var(--ink);font-weight:600;font-size:13px">${esc(name)}</text></svg></div>`}
+function kde(x,a,b,m=64){const n=x.length,st=Math.max(1,Math.ceil(n/2000)),s=[];for(let i=0;i<n;i+=st)s.push(x[i]);
+  const sv=s.length>1?sd(s):0,iq=qt(s,.75)-qt(s,.25),sp=Math.min(sv,iq/1.34)||sv;let h=.9*sp*s.length**-.2;if(!(h>0))h=(b-a)/20||1;
+  const out=[];for(let i=0;i<m;i++){const v=a+(b-a)*i/(m-1);let d=0;for(const t of s){const u=(v-t)/h;d+=Math.exp(-.5*u*u)}out.push([v,d])}return out}
+function distChart(items,kind,common,c='blue'){
+  items=items.filter(it=>it.x.length);if(!items.length)return '<p class=mut>그릴 값이 없습니다.</p>';
+  const n=items.length,col=`var(--${c})`,out=[];let thin=0;
+  const BW=FL?sW(common?96:116):sH(kind=='strip'?40:48),L=FL?(common?54:12):120,R=FL?12:(common?18:100),T=FL?12:6,B=FL?(common?36:54):(common?30:4);
+  const W=FL?L+n*BW+R:sW(620),H=FL?sH(340):T+n*BW+B,v0=FL?H-B:L,v1=FL?T:W-R;let ga=0,gb=1;
+  if(common){const lo=amin(items.map(it=>it.x[0])),hi=amax(items.map(it=>it.x[it.x.length-1])),ts=niceTicks(lo,hi),tf=tickFmt(ts);ga=Math.min(lo,ts[0]);gb=Math.max(hi,ts[ts.length-1]);
+    for(const t of ts){const p=(v0+(t-ga)/((gb-ga)||1)*(v1-v0)).toFixed(1);out.push(FL?`<line x1=${L} x2=${W-R} y1=${p} y2=${p} stroke="var(--line)"/><text x=${L-6} y=${+p+4} text-anchor=end>${tf(t)}</text>`:`<line x1=${p} x2=${p} y1=${T} y2=${H-B} stroke="var(--line)"/><text x=${p} y=${H-B+17} text-anchor=middle>${tf(t)}</text>`)}}
+  items.forEach((it,r)=>{const x=it.x,nn=x.length,a=common?ga:x[0],b=common?gb:x[nn-1],cc=(FL?L:T)+r*BW+BW/2;
+    const pv=v=>v0+(b>a?(v-a)/(b-a):.5)*(v1-v0),P=(v,o)=>FL?[cc+o,pv(v)]:[pv(v),cc+o],xy=(v,o)=>P(v,o).map(z=>z.toFixed(1));
+    const line=(va,oa,vb,ob,st)=>{const[p1,q1]=xy(va,oa),[p2,q2]=xy(vb,ob);return `<line x1=${p1} y1=${q1} x2=${p2} y2=${q2} ${st} />`};
+    const rect=(va,vb,h,st)=>{const[p1,q1]=P(va,-h),[p2,q2]=P(vb,h);return `<rect x=${Math.min(p1,p2).toFixed(1)} y=${Math.min(q1,q2).toFixed(1)} width=${Math.max(1,Math.abs(p2-p1)).toFixed(1)} height=${Math.max(1,Math.abs(q2-q1)).toFixed(1)} ${st} />`};
+    const circ=(v,o,rr,st)=>{const[p,q]=xy(v,o);return `<circle cx=${p} cy=${q} r=${rr} ${st} />`};
+    if(FL){out.push(`<text x=${cc.toFixed(1)} y=${H-B+16} text-anchor=middle style="fill:var(--ink);font-size:13px">${esc(trunc(it.l,10))}<title>${esc(it.l)}</title></text>`);if(!common)out.push(`<text x=${cc.toFixed(1)} y=${H-B+32} text-anchor=middle>${f(x[0],1)}–${f(x[nn-1],1)}</text>`)}
+    else{out.push(`<text x=${L-10} y=${cc+4} text-anchor=end style="fill:var(--ink);font-size:13px">${esc(trunc(it.l,14))}<title>${esc(it.l)}</title></text>`);if(!common)out.push(`<text x=${W-4} y=${cc+4} text-anchor=end>${f(x[0],1)}–${f(x[nn-1],1)}</text>`)}
+    const q1=qt(x,.25),md=qt(x,.5),q3=qt(x,.75),m=mean(x),hb=Math.min(BW*.27,FL?26:13);
+    if(kind=='box'){const iq=q3-q1;let i=0,j=nn-1;while(i<nn-1&&x[i]<q1-1.5*iq)i++;while(j>0&&x[j]>q3+1.5*iq)j--;const st=`stroke="${col}" stroke-width=2`;
+      out.push(line(x[i],0,x[j],0,st),line(x[i],-7,x[i],7,st),line(x[j],-7,x[j],7,st),rect(q1,q3,hb,`rx=3 fill="color-mix(in srgb,${col} 22%,var(--bg))" stroke="${col}" stroke-width=2`),line(md,-hb-1,md,hb+1,'stroke="var(--ink)" stroke-width=3'),circ(m,0,4.5,'fill="var(--bg)" stroke="var(--ink)" stroke-width=2'));
+      const ol=x.slice(0,i).concat(x.slice(j+1)),os=Math.ceil(ol.length/150);ol.forEach((v,k)=>{if(!(k%os))out.push(circ(v,0,3,`fill=none stroke="${col}" stroke-width=1.5`))})}
+    else if(kind=='violin'){const hh=BW*.43;if(x[0]==x[nn-1])out.push(line(x[0],-18,x[0],18,`stroke="${col}" stroke-width=3`));else{
+      const dd=kde(x,x[0],x[nn-1]),mx=amax(dd.map(p=>p[1]))||1,pts=dd.map(p=>xy(p[0],-p[1]/mx*hh).join(',')).concat(dd.map(p=>xy(p[0],p[1]/mx*hh).join(',')).reverse());
+      out.push(`<polygon points="${pts.join(' ')}" fill="color-mix(in srgb,${col} 30%,var(--bg))" stroke="${col}" stroke-width=1.5 />`)}
+      out.push(line(q1,0,q3,0,'stroke="var(--ink)" stroke-width=5'),circ(md,0,4,'fill="var(--bg)" stroke="var(--ink)" stroke-width=1.5'))}
+    else{const st=Math.ceil(nn/500);if(st>1)thin=1;for(let i=0;i<nn;i+=st)out.push(circ(x[i],(((i*.618034)%1)-.5)*(BW-14),2.8,`fill="${col}" fill-opacity=.5`));
+      out.push(line(m,-BW/2+3,m,BW/2-3,'stroke="var(--ink)" stroke-width=3'))}});
+  const nt={box:'상자는 1~3사분위, 굵은 선은 중앙값, 흰 점은 평균입니다. 수염은 사분위범위 1.5배 안에서 가장 먼 값까지이고, 그 밖의 작은 원은 이상치입니다.',
+    violin:'너비는 그 값 근처에 데이터가 얼마나 몰려 있는지(커널 밀도)를 나타냅니다. 가운데 굵은 선은 1~3사분위, 흰 점은 중앙값입니다.',
+    strip:`점 하나가 한 행입니다. ${FL?'가로':'세로'} 위치는 점이 겹치지 않게 흩뜨린 것이며, 굵은 선은 평균입니다.`}[kind];
+  return `<svg class="svg dist" viewBox="0 0 ${W} ${H}" role=img aria-label="${{box:'상자그림',violin:'바이올린 그림',strip:'점 그래프'}[kind]}">${out.join('')}</svg><p class=mut>${nt}${common?'':` 각 ${FL?'열':'행'}은 그 변수의 범위(${FL?'아래':'오른쪽'} 숫자)에 맞춰 그렸습니다.`}${thin?' 점이 많아 일부만 그렸습니다.':''}</p>`}
+function qqPlot(x,name){const s=asc(x.filter(isFinite)),n=s.length;if(n<3)return '';const m=mean(s),sv=sd(s)||1,st=Math.ceil(n/600),px=[],py=[];
+  for(let i=0;i<n;i+=st){px.push(jStat.normal.inv((i+1-.375)/(n+.25),0,1));py.push((s[i]-m)/sv)}
+  return `<div>${scat2(px,py,null,'정규분포 이론 분위수','표준화한 값',null,(P,xa,xb,ya,yb)=>{const a=Math.max(xa,ya),b=Math.min(xb,yb),[p1,q1]=P(a,a),[p2,q2]=P(b,b);return `<line x1=${p1} y1=${q1} x2=${p2} y2=${q2} stroke="var(--red)" stroke-width=2 />`},name)}</div>`}
+function donut(items){let it=items.filter(i=>i.v>0);if(it.length>12){const rest=it.slice(11);it=it.slice(0,11).concat([{l:`기타 (${rest.length}개)`,v:sum(rest.map(r=>r.v))}])}
+  const tot=sum(it.map(i=>i.v)),R=92,r0=54,C=110,p=(a,rr)=>`${(C+rr*Math.cos(a)).toFixed(2)},${(C+rr*Math.sin(a)).toFixed(2)}`;let a0=-Math.PI/2;
+  const seg=it.map((i,k)=>{const a1=a0+i.v/tot*2*Math.PI,lg=a1-a0>Math.PI?1:0,t=`<title>${esc(i.l)} ${i.v} (${f(i.v/tot*100,1)}%)</title>`;
+    const s=it.length==1?`<circle cx=${C} cy=${C} r=${(R+r0)/2} fill=none stroke="${pc(k)}" stroke-width=${R-r0}>${t}</circle>`:`<path d="M${p(a0,R)}A${R},${R} 0 ${lg} 1 ${p(a1,R)}L${p(a1,r0)}A${r0},${r0} 0 ${lg} 0 ${p(a0,r0)}Z" fill="${pc(k)}" stroke="var(--bg)" stroke-width=2>${t}</path>`;a0=a1;return s});
+  return `<div class=dn${FL?' style="flex-direction:column;align-items:flex-start"':''}><svg data-fixw class=svg viewBox="0 0 220 220" role=img aria-label="원그래프" style="width:${Math.round(260*Math.min(VS.w,VS.h))}px;max-width:100%">${seg.join('')}<text x=${C} y=${C+4} text-anchor=middle style="fill:var(--ink);font-size:24px;font-weight:800">${tot}</text><text x=${C} y=${C+22} text-anchor=middle>합계</text></svg><div class=key style="flex-direction:column">${it.map((i,k)=>`<span><i style="background:${pc(k)}"></i>${esc(i.l)} · ${i.v} (${f(i.v/tot*100,1)}%)</span>`).join('')}</div></div>`}
+function pareto(items,c='blue'){const it=[...items].sort((a,b)=>b.v-a.v).slice(0,30),tot=sum(items.map(i=>i.v)),more=items.length>30?' 앞의 30개만 그렸습니다.':'';
+  if(FL){let cu=0;return hbars(it.map(i=>{cu+=i.v;return{l:i.l,v:i.v,p:cu/tot*100}}),c)+`<p class=mut>많은 순서로 놓은 빈도이며, 오른쪽 %는 위에서부터 더한 누적 비율입니다.${more}</p>`}
+  const W=sW(620),H=sH(290),L=46,R=46,T=12,B=76,n=it.length,bw=(W-L-R)/n,ts=niceTicks(0,it[0].v),top=Math.max(it[0].v,ts[ts.length-1]),tf=tickFmt(ts);
+  const sy=v=>H-B-v/top*(H-B-T),sp=q=>H-B-q/100*(H-B-T);let cu=0;const pts=[];
+  const br=it.map((i,k)=>{cu+=i.v;const x=L+k*bw,cx=(x+bw/2).toFixed(1);pts.push([cx,sp(cu/tot*100).toFixed(1)]);return `<rect x=${(x+bw*.12).toFixed(1)} y=${sy(i.v).toFixed(1)} width=${(bw*.76).toFixed(1)} height=${(H-B-sy(i.v)).toFixed(1)} fill="var(--${c})" opacity=.8><title>${esc(i.l)} ${i.v}</title></rect><text transform="translate(${cx},${H-B+12}) rotate(-40)" text-anchor=end>${esc(trunc(i.l,8))}</text>`});
+  return `<svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="파레토 그래프">${ts.map(t=>`<line x1=${L} x2=${W-R} y1=${sy(t)} y2=${sy(t)} stroke="var(--line)"/><text x=${L-6} y=${sy(t)+4} text-anchor=end>${tf(t)}</text>`).join('')}${[0,50,100].map(q=>`<text x=${W-R+6} y=${sp(q)+4}>${q}%</text>`).join('')}${br.join('')}<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill=none stroke="var(--red)" stroke-width=2.5 />${pts.map(q=>`<circle cx=${q[0]} cy=${q[1]} r=3 fill="var(--red)"/>`).join('')}</svg><p class=mut>막대는 많은 순서로 놓은 빈도, 빨간 선은 누적 비율(오른쪽 축)입니다.${more}</p>`}
+function grouped(rl,cl,O,pct){const V=O.map(r=>{const s=sum(r);return r.map(v=>pct?(s?v/s*100:0):v)}),mx=amax(V.flat())||1,lab=v=>pct?f(v,1)+'%':f(v,+v%1?2:0);
+  if(FL)return colChart(rl,V.map((r,i)=>r.map((v,j)=>({lo:0,hi:v,slot:j,col:pc(j),t:`${rl[i]} · ${cl[j]} ${lab(v)}`}))),{slots:cl.length,legend:cl.map((c,j)=>[c,pc(j)]),tf:pct?(v=>v+'%'):null});
+  return `<div class=ch>${rl.map((r,i)=>`<div class=mr style="align-items:start"><span title="${esc(r)}">${esc(r)}</span><div class=gb>${V[i].map((v,j)=>`<i style="width:${(v/mx*100).toFixed(2)}%;background:${pc(j)}" title="${esc(cl[j])} ${lab(v)}"></i>`).join('')}</div><em>n=${f(sum(O[i]),0)}</em></div>`).join('')}${keyHTML(cl.map((c,j)=>[c,pc(j)]))}</div>`}
+function heatGrid(rl,cl,M,{d=2,div=true,sc,note=''}={}){if(FL){[rl,cl]=[cl,rl];M=rl.map((_,i)=>cl.map((_,j)=>M[j][i]))}const s=sc||amax(M.flat().filter(isFinite).map(Math.abs))||1;
+  return `<div class="scroll ch"><table class=mx><thead><tr><th></th>${cl.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rl.map((r,i)=>`<tr><th>${esc(r)}</th>${M[i].map(x=>{const a=isFinite(x)?Math.round(Math.min(1,Math.abs(x)/s)*85):0;return `<td style="background:color-mix(in srgb,var(--${div&&x<0?'red':'blue'}) ${a}%,transparent);${a>50?'color:#fff;font-weight:600':''}">${f(x,d)}</td>`}).join('')}</tr>`).join('')}</tbody></table>${note?`<p class=mut>${note}</p>`:''}</div>`}
+function divBars(items,sc,d=2){const s=sc||amax(items.map(i=>Math.abs(i.v)))||1;
+  if(FL)return colChart(items.map(i=>i.l),items.map(i=>[{lo:Math.min(0,i.v),hi:Math.max(0,i.v),col:`var(--${i.v<0?'red':'blue'})`,op:.85,t:`${i.l} ${f(i.v,d)}`}]),{a:sc?-s:undefined,b:sc?s:undefined,zero:0,top:items.map(i=>f(i.v,d)),topv:items.map(i=>Math.max(0,i.v))});
+  return `<div class=ch>${items.map(i=>{const w=Math.min(1,Math.abs(i.v)/s)*50;return `<div class=mr><span title="${esc(i.l)}">${esc(i.l)}</span><div class=db><b></b><i style="${i.v<0?'right':'left'}:50%;width:${w.toFixed(2)}%;background:var(--${i.v<0?'red':'blue'})"></i></div><em>${f(i.v,d)}</em></div>`}).join('')}</div>`}
+function likert(rows,L){const k=L.length,mid=(k-1)/2,col=j=>j==mid?'var(--gray)':j<mid?`color-mix(in srgb,var(--red) ${Math.round(35+65*(mid-j)/mid)}%,var(--bg))`:`color-mix(in srgb,var(--blue) ${Math.round(35+65*(j-mid)/mid)}%,var(--bg))`;
+  const P=rows.map(r=>{const s=sum(r.cnt)||1,p=r.cnt.map(c=>c/s*100);return{p,left:sum(p.filter((_,j)=>j<mid))+(k%2?p[mid]/2:0)}});
+  const note=`<p class=mut>가운데 선 ${FL?'아래':'왼쪽'}은 낮은 단계, ${FL?'위':'오른쪽'}은 높은 단계의 비율입니다.${k%2?' 가운데 단계는 양쪽에 반씩 나눠 놓았습니다.':''}</p>`;
+  if(FL){const lo=-amax(P.map(q=>q.left)),hi=amax(P.map(q=>100-q.left)),ts=niceTicks(lo,hi);
+    return colChart(rows.map(r=>r.l),P.map((q,i)=>{let x=-q.left;return q.p.map((v,j)=>{const s={lo:x,hi:x+v,col:col(j),t:`${rows[i].l} · ${L[j]} ${f(v,1)}%`,txt:v>=9?f(v,0)+'%':''};x+=v;return s})}),{ticks:ts,tf:v=>Math.abs(v)+'%',zero:0,legend:L.map((l,j)=>[l,col(j)]),top:rows.map(r=>'n='+sum(r.cnt)),topv:P.map(q=>100-q.left)})+note}
+  return `<div class=ch>${rows.map((r,i)=>{const{p,left}=P[i];let x=50-left/2;
+    return `<div class=mr><span title="${esc(r.l)}">${esc(r.l)}</span><div class=lk><b></b>${p.map((v,j)=>{const h=v?`<i style="left:${x.toFixed(2)}%;width:${(v/2).toFixed(2)}%;background:${col(j)}" title="${esc(L[j])} ${f(v,1)}%"></i>`:'';x+=v/2;return h}).join('')}</div><em>n=${sum(r.cnt)}</em></div>`}).join('')}${keyHTML(L.map((l,j)=>[l,col(j)]))}${note}</div>`}
+function slope(x,y,l1,l2,tl){const n=x.length,st=Math.ceil(n/300),all=x.concat(y),lo=amin(all),hi=amax(all),ts=tl?tl.map((_,i)=>i+1):niceTicks(lo,hi),a=Math.min(lo,ts[0]),b=Math.max(hi,ts[ts.length-1]),tf=tl?(v=>trunc(tl[v-1],8)):tickFmt(ts);
+  const W=sW(FL?540:440),H=sH(FL?240:300),L=FL?96:64,R=FL?20:64,T=FL?20:26,B=FL?30:14;
+  const pv=v=>FL?L+(v-a)/((b-a)||1)*(W-L-R):H-B-(v-a)/((b-a)||1)*(H-B-T),P=(side,v)=>(FL?[pv(v),side?H-B:T]:[side?W-R:L,pv(v)]).map(z=>z.toFixed(1));
+  const ln=[];for(let i=0;i<n;i+=st){const d=y[i]-x[i],[p1,q1]=P(0,x[i]),[p2,q2]=P(1,y[i]);ln.push(`<line x1=${p1} y1=${q1} x2=${p2} y2=${q2} stroke="var(--${d>0?'green':d<0?'red':'gray'})" stroke-opacity=.35 stroke-width=1.5 />`)}
+  const[m1,n1]=P(0,mean(x)),[m2,n2]=P(1,mean(y)),[a1,b1]=P(0,a),[a2,b2]=P(0,b),[c1,d1]=P(1,a),[c2,d2]=P(1,b);
+  const grid=ts.map(t=>{const[p,q]=P(0,t),[p2,q2]=P(1,t);return `<line x1=${p} y1=${q} x2=${p2} y2=${q2} stroke="var(--line)"/><text x=${FL?p:+p-8} y=${FL?H-B+16:+q+4} text-anchor=${FL?'middle':'end'}>${esc(tf(t))}</text>`}).join('');
+  const names=FL?`<text x=${L-10} y=${T+4} text-anchor=end style="fill:var(--ink);font-weight:600;font-size:12px">${esc(trunc(l1,12))}</text><text x=${L-10} y=${H-B+4} text-anchor=end style="fill:var(--ink);font-weight:600;font-size:12px">${esc(trunc(l2,12))}</text>`:`<text x=${L} y=16 text-anchor=middle style="fill:var(--ink);font-weight:600;font-size:12px">${esc(trunc(l1,12))}</text><text x=${W-R} y=16 text-anchor=middle style="fill:var(--ink);font-weight:600;font-size:12px">${esc(trunc(l2,12))}</text>`;
+  return `<svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="${esc(l1)}에서 ${esc(l2)}로의 변화">${grid}<line x1=${a1} y1=${b1} x2=${a2} y2=${b2} stroke="var(--ink)"/><line x1=${c1} y1=${d1} x2=${c2} y2=${d2} stroke="var(--ink)"/>${ln.join('')}<line x1=${m1} y1=${n1} x2=${m2} y2=${n2} stroke="var(--ink)" stroke-width=4 />${names}</svg><p class=mut>선 하나가 한 행입니다. 초록은 증가, 빨강은 감소, 회색은 변화 없음이고 굵은 검은 선은 평균의 변화입니다.${st>1?` 행이 많아 ${st}개 중 1개만 그렸습니다.`:''}</p>`}
+function lineChart(xs,ys,xl,yl,ref,c='amber'){const n=xs.length,ts=niceTicks(Math.min(0,amin(ys)),Math.max(amax(ys),ref??0)),a=ts[0],b=Math.max(amax(ys),ts[ts.length-1]),tf=tickFmt(ts);
+  const W=sW(FL?420:460),H=sH(FL?Math.max(230,n*34+70):270),L=FL?60:58,R=FL?18:14,T=12,B=42;
+  const pcat=i=>FL?T+(n>1?i/(n-1):.5)*(H-B-T):L+(n>1?i/(n-1):.5)*(W-L-R),pv=v=>FL?L+(v-a)/((b-a)||1)*(W-L-R):H-B-(v-a)/((b-a)||1)*(H-B-T),P=(i,v)=>(FL?[pv(v),pcat(i)]:[pcat(i),pv(v)]).map(z=>z.toFixed(1));
+  const grid=ts.map(t=>{const p=pv(t).toFixed(1);return FL?`<line x1=${p} x2=${p} y1=${T} y2=${H-B} stroke="var(--line)"/><text x=${p} y=${H-B+16} text-anchor=middle>${tf(t)}</text>`:`<line x1=${L} x2=${W-R} y1=${p} y2=${p} stroke="var(--line)"/><text x=${L-6} y=${+p+4} text-anchor=end>${tf(t)}</text>`}).join('');
+  const rl=ref!=null?(FL?`<line x1=${pv(ref)} x2=${pv(ref)} y1=${T} y2=${H-B}`:`<line x1=${L} x2=${W-R} y1=${pv(ref)} y2=${pv(ref)}`)+` stroke="var(--red)" stroke-dasharray="5 4" stroke-width=1.5 />`:'';
+  const at=FL?`<text x=${(L+W-R)/2} y=${H-4} text-anchor=middle>${esc(yl)}</text><text x=12 y=${(T+H-B)/2} text-anchor=middle transform="rotate(-90 12 ${(T+H-B)/2})">${esc(xl)}</text>`:`<text x=${(L+W-R)/2} y=${H-4} text-anchor=middle>${esc(xl)}</text><text x=12 y=${(T+H-B)/2} text-anchor=middle transform="rotate(-90 12 ${(T+H-B)/2})">${esc(yl)}</text>`;
+  return `<svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="${esc(yl)} 선그래프">${grid}${rl}<polyline points="${ys.map((v,i)=>P(i,v).join(',')).join(' ')}" fill=none stroke="var(--${c})" stroke-width=3 />${ys.map((v,i)=>{const[p,q]=P(i,v);return `<circle cx=${p} cy=${q} r=4.5 fill="var(--${c})" stroke="var(--bg)" stroke-width=1.5><title>${esc(xs[i])}: ${f(v,3)}</title></circle><text x=${FL?L-8:p} y=${FL?+q+4:H-B+16} text-anchor=${FL?'end':'middle'}>${esc(xs[i])}</text>`}).join('')}${at}</svg>`}
+function pairScatter(v,X,R,rs){const pr=[];for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++)pr.push([i,j]);
+  return `<div class="hg w">${pr.slice(0,15).map(([i,j])=>{const a=[],b=[];X[i].forEach((x,t)=>{if(isFinite(x)&&isFinite(X[j][t])){a.push(x);b.push(X[j][t])}});return `<div>${a.length?scat2(a,b,null,v[i],v[j],null,null,`${trunc(v[i],10)} × ${trunc(v[j],10)}, ${rs} = ${f(R[i][j])}`):''}</div>`}).join('')}</div>${pr.length>15?`<p class=mut>변수 쌍이 ${pr.length}개라 앞의 15개만 그렸습니다.</p>`:''}`}
+const V_=(k,l,h,nf)=>({k,l,h,nf});
+const grpViews=(first,items,c)=>[first,V_('box','상자그림',()=>distChart(items,'box',1,c)),V_('violin','바이올린',()=>distChart(items,'violin',1,c)),V_('strip','점 그래프',()=>distChart(items,'strip',1,c))];
+const vzState=o=>({flip:!!o.flip,w:o.vs?.w||1,h:o.vs?.h||1});
+function vizOut(r,k,o){const vs=r.views,st=vzState(o||{});FL=st.flip;VS={w:st.w,h:st.h};
+  const one=v=>{try{return v.h()}catch(e){return `<p class=err>그래프를 그리지 못했습니다: ${esc(e.message)}</p>`}};
+  let h;try{h=k=='all'?vs.map(v=>`<h4 class=vzh>${esc(v.l)}</h4>`+one(v)).join(''):one(vs.find(v=>v.k==k))}finally{FL=false;VS={w:1,h:1}}
+  // SVG는 viewBox 크기대로 그리고(글자 크기 유지), 넓히면 가로 스크롤
+  return h.replace(/<svg (class="?svg[^>]*?viewBox="0 0 ([\d.]+) [\d.]+")/g,(m0,rest,w)=>`<svg style="width:${Math.round(+w*1.25)}px;max-width:${st.w>1?'none':'100%'}" ${rest}`)}
+function vizCtl(r,k,o){const st=vzState(o),v=r.views.find(x=>x.k==k),nf=k!='all'&&v?.nf;
+  return `<div class="vz vzc"><button type=button data-flip aria-pressed=${st.flip}${nf?' disabled title="이 그래프는 방향이 없습니다"':''}>⇄ 가로·세로 바꾸기</button><label>가로 크기 <input type=range data-vs=w min=50 max=250 step=10 value=${Math.round(st.w*100)}><output>${Math.round(st.w*100)}%</output></label><label>세로 크기 <input type=range data-vs=h min=50 max=250 step=10 value=${Math.round(st.h*100)}><output>${Math.round(st.h*100)}%</output></label><button type=button data-vsreset>원래 크기</button></div>`}
+function vizHTML(r,o){if(!r.views)r.views=r.chart?[V_('d','그래프',()=>r.chart)]:[];const vs=r.views;if(!vs.length)return '';
+  const k=o.viz=='all'&&vs.length>1?'all':(vs.find(v=>v.k==o.viz)||vs[0]).k;
+  return `${vs.length>1?`<div class=vz role=group aria-label="그래프 종류"><span>그래프</span>${vs.map(v=>`<button type=button data-viz="${v.k}" aria-pressed=${v.k==k}>${esc(v.l)}</button>`).join('')}<button type=button data-viz=all aria-pressed=${k=='all'}>모두 보기</button></div>`:''}<div id=vzCtl>${vizCtl(r,k,o)}</div><div id=vzOut style="--vw:${vzState(o).w};--vh:${vzState(o).h}">${vizOut(r,k,o)}</div>`}
+
+/* ---------- 분석 정의 ---------- */
+const ICON={
+ desc:'<path d="M4 16h5M23 16h5M4 12v8M28 12v8"/><rect x="9" y="10" width="14" height="12" rx="1.5"/><path d="M15 10v12"/>',
+ freq:'<path d="M7 26V16M13 26V7M19 26V12M25 26V19M4 26h24"/>',
+ norm:'<path d="M3 26c6 0 7-18 13-18s7 18 13 18"/><path d="M16 9v17" stroke-dasharray="2 3"/>',
+ corr:'<circle cx="7" cy="24" r="1.4"/><circle cx="11" cy="20" r="1.4"/><circle cx="15" cy="21" r="1.4"/><circle cx="17" cy="15" r="1.4"/><circle cx="21" cy="13" r="1.4"/><circle cx="25" cy="8" r="1.4"/><circle cx="12" cy="14" r="1.4"/><circle cx="22" cy="19" r="1.4"/>',
+ reg:'<path d="M4 27L28 6"/><circle cx="8" cy="20" r="1.6"/><circle cx="13" cy="21" r="1.6"/><circle cx="17" cy="12" r="1.6"/><circle cx="22" cy="14" r="1.6"/><circle cx="25" cy="6" r="1.6"/>',
+ ttest:'<path d="M2 25c4 0 5-13 8-13s4 13 8 13"/><path d="M12 25c4 0 5-16 9-16s5 16 9 16"/>',
+ paired:'<circle cx="8" cy="9" r="2.6"/><circle cx="24" cy="14" r="2.6"/><circle cx="8" cy="19" r="2.6"/><circle cx="24" cy="25" r="2.6"/><path d="M10.6 10l10.8 3.4M10.6 20l10.8 4"/>',
+ anova:'<path d="M7 7v13M16 13v14M25 5v11"/><circle cx="7" cy="13.5" r="2.6"/><circle cx="16" cy="20" r="2.6"/><circle cx="25" cy="10.5" r="2.6"/>',
+ chi:'<rect x="5" y="5" width="22" height="22" rx="2"/><path d="M5 16h22M16 5v22"/><path d="M8 8l5 5M19 19l5 5"/>',
+ gof:'<path d="M7 26V12M13 26V18M19 26V9M25 26V16M4 26h24"/><path d="M4 15h24" stroke-dasharray="2 3"/>',
+ ordsum:'<path d="M4 26h6v-6h6v-6h6V8h6"/>',
+ mwu:'<path d="M5 8h8M5 14h8M5 20h8M19 11h8M19 17h8M19 23h8"/>',
+ kw:'<path d="M3 9h6M3 15h6M13 12h6M13 18h6M23 15h6M23 21h6"/>',
+ spear:'<path d="M5 26l5-4 4 1 4-6 4-2 5-8"/><circle cx="5" cy="26" r="1.8"/><circle cx="27" cy="7" r="1.8"/>',
+ wilcox:'<path d="M10 26V8M5 13l5-5 5 5M22 6v18M17 19l5 5 5-5"/>',
+ words:'<path d="M5 8h22M5 14h16M5 20h20M5 26h10"/>',
+ kmeans:'<circle cx="9" cy="10" r="2"/><circle cx="13" cy="7" r="2"/><circle cx="12" cy="13" r="2"/><circle cx="22" cy="20" r="2"/><circle cx="25" cy="24" r="2"/><circle cx="20" cy="25" r="2"/><circle cx="23" cy="9" r="2"/><circle cx="7" cy="24" r="2"/>',
+ pca:'<path d="M4 28L28 4" /><path d="M10 10l12 12" stroke-dasharray="2 3"/><circle cx="9" cy="21" r="1.6"/><circle cx="14" cy="17" r="1.6"/><circle cx="19" cy="13" r="1.6"/><circle cx="23" cy="9" r="1.6"/><circle cx="16" cy="12" r="1.6"/>',
+ wordgrp:'<path d="M4 5h15v11H10l-6 4z"/><path d="M15 19v3h8l5 4V12h-5"/>'};
+const GRPS=[['num','수치형 분석','평균과 분산을 쓰는 방법 (모수 통계)','blue'],['cat','범주형 분석','빈도와 비율로 보는 방법','green'],['ord','서열형 분석','순위로 보는 방법 (비모수 통계), 수치형에도 쓸 수 있음','violet'],['txt','텍스트 분석','자유 응답 글을 단어로 나눠 보는 방법','teal'],['multi','다변량 분석','여러 수치형 변수를 함께 보는 방법. 단위가 다른 변수를 정규화해서 씀','amber']];
+const A=[
+ {id:'desc',g:'num',name:'기술통계',sub:'평균, 표준편차, 사분위수',c:'blue',ps:[{k:'vars',l:'변수',t:'nums'}],run:desc},
+ {id:'norm',g:'num',name:'정규성 검정',sub:'왜도, 첨도, Jarque–Bera',c:'blue',ps:[{k:'vars',l:'변수',t:'nums'}],run:norm},
+ {id:'corr',g:'num',name:'상관분석',sub:'Pearson 상관계수 행렬',c:'amber',ps:[{k:'vars',l:'변수 (2개 이상)',t:'nums'}],run:o=>corr(o,0)},
+ {id:'reg',g:'num',name:'회귀분석',sub:'다중 선형회귀',c:'amber',ps:[{k:'y',l:'종속변수',t:'num'},{k:'xs',l:'독립변수',t:'nums'}],run:reg},
+ {id:'ttest',g:'num',name:'독립표본 t-검정',sub:'두 집단 평균 비교',c:'red',ps:[{k:'y',l:'검정 변수',t:'num'},{k:'g',l:'집단 변수',t:'grp'},{k:'a',l:'집단 1',t:'lvl',of:'g'},{k:'b',l:'집단 2',t:'lvl',of:'g'}],run:ttest},
+ {id:'paired',g:'num',name:'대응표본 t-검정',sub:'같은 대상의 전후 평균 비교',c:'red',ps:[{k:'x1',l:'첫째 측정 (사전)',t:'num'},{k:'x2',l:'둘째 측정 (사후)',t:'num'}],run:paired},
+ {id:'anova',g:'num',name:'일원분산분석',sub:'세 집단 이상 평균 비교',c:'red',ps:[{k:'y',l:'종속변수',t:'num'},{k:'g',l:'요인 (집단 변수)',t:'grp'}],run:anova},
+ {id:'freq',g:'cat',name:'빈도분석',sub:'값별 빈도와 비율',c:'green',ps:[{k:'v',l:'변수',t:'grp'}],run:freq},
+ {id:'gof',g:'cat',name:'적합도 검정',sub:'범주 비율이 고른지 (카이제곱)',c:'green',ps:[{k:'v',l:'변수',t:'grp'}],run:gof},
+ {id:'chi',g:'cat',name:'카이제곱 독립성 검정',sub:'두 범주형 변수의 관련성',c:'green',ps:[{k:'r',l:'행 변수',t:'grp'},{k:'c',l:'열 변수',t:'grp'}],run:chi},
+ {id:'ordsum',g:'ord',name:'서열형 요약',sub:'중앙값, 최빈값, 단계별 분포',c:'violet',ps:[{k:'vars',l:'서열형 변수',t:'ords'}],run:ordsum},
+ {id:'mwu',g:'ord',name:'Mann–Whitney U',sub:'두 집단 순위 비교',c:'violet',ps:[{k:'y',l:'검정 변수 (서열·수치)',t:'rank'},{k:'g',l:'집단 변수',t:'grp'},{k:'a',l:'집단 1',t:'lvl',of:'g'},{k:'b',l:'집단 2',t:'lvl',of:'g'}],run:mwu},
+ {id:'kw',g:'ord',name:'Kruskal–Wallis',sub:'세 집단 이상 순위 비교',c:'violet',ps:[{k:'y',l:'검정 변수 (서열·수치)',t:'rank'},{k:'g',l:'집단 변수',t:'grp'}],run:kw},
+ {id:'spear',g:'ord',name:'Spearman 순위상관',sub:'순위가 함께 움직이는 정도',c:'violet',ps:[{k:'vars',l:'변수 (2개 이상)',t:'ranks'}],run:o=>corr(o,1)},
+ {id:'wilcox',g:'ord',name:'Wilcoxon 부호순위',sub:'같은 대상의 전후 순위 비교',c:'violet',ps:[{k:'x1',l:'첫째 측정 (사전)',t:'rank'},{k:'x2',l:'둘째 측정 (사후)',t:'rank'}],run:wilcox},
+ {id:'words',g:'txt',name:'단어 빈도·워드클라우드',sub:'자주 나온 단어와 응답 비율',c:'teal',ps:[{k:'v',l:'텍스트 변수',t:'txt'}],run:words},
+ {id:'kmeans',g:'multi',name:'k-평균 군집분석',sub:'비슷한 행끼리 군집으로 묶기',c:'amber',ps:[{k:'vars',l:'변수 (2개 이상)',t:'nums'},{k:'k',l:'군집 수',t:'k'},{k:'std',l:'정규화',t:'std'}],run:kmeans},
+ {id:'pca',g:'multi',name:'주성분분석 (PCA)',sub:'여러 변수를 몇 개 성분으로 요약',c:'amber',ps:[{k:'vars',l:'변수 (2개 이상)',t:'nums'},{k:'std',l:'정규화',t:'std'}],run:pca},
+ {id:'wordgrp',g:'txt',name:'집단별 주요 단어',sub:'집단마다 특징적인 단어',c:'teal',ps:[{k:'v',l:'텍스트 변수',t:'txt'},{k:'g',l:'집단 변수',t:'grp'}],run:wordgrp}];
+const HELP={
+ desc:['변수의 중심(평균, 중앙값), 퍼짐(표준편차, 사분위수), 모양(왜도, 첨도)을 요약합니다.','분석을 시작할 때 수치형 변수의 전체 모습을 파악할 때 씁니다.','수치형 변수 1개 이상. 따로 필요한 가정은 없습니다.','평균과 중앙값이 많이 다르면 분포가 한쪽으로 치우친 것입니다. 왜도가 0보다 크면 오른쪽 꼬리가 길고, 첨도가 0보다 크면 정규분포보다 뾰족합니다. 변동계수(표준편차÷평균)로 단위가 다른 변수의 흩어진 정도를 비교할 수 있습니다.'],
+ norm:['변수가 정규분포를 따르는지 Jarque–Bera 검정으로 확인합니다.','t-검정, 분산분석, 회귀분석처럼 정규성을 가정하는 방법을 쓰기 전에 확인합니다.','수치형 변수, 값 4개 이상. 표본이 30개 미만이면 검정력이 낮습니다.','p가 0.05보다 작으면 정규분포가 아니라고 봅니다. 그때는 서열형 분석(Mann–Whitney, Kruskal–Wallis 같은 비모수 방법)을 고려하세요. 히스토그램과 빨간 정규곡선이 얼마나 겹치는지도 함께 보세요.'],
+ corr:['두 수치형 변수가 함께 커지거나 작아지는 직선 관계의 방향과 강도를 Pearson 상관계수 r로 나타냅니다.','예: 공부시간과 성적이 관련 있는지 볼 때.','수치형 변수 2개 이상. 관계가 직선에 가깝고 극단적인 이상치가 없어야 합니다.','r은 −1에서 1 사이입니다. 절댓값이 0.1 미만이면 거의 없음, 0.3 미만 약함, 0.5 미만 중간, 그 이상은 강함으로 봅니다. p가 0.05보다 작으면 상관이 0이 아니라고 봅니다. 상관은 인과관계를 뜻하지 않습니다.'],
+ reg:['종속변수 하나를 여러 독립변수로 설명하는 식(Y = b0 + b1·X1 + …)을 추정합니다.','여러 요인이 결과에 주는 영향을 함께 보거나, 값을 예측할 때 씁니다.','모든 변수가 수치형. 관계가 선형이고, 잔차가 정규분포이며 분산이 일정하다고 가정합니다. 독립변수끼리 너무 강하게 상관되면(다중공선성) 계수가 불안정합니다.','R²는 종속변수 변동 중 모형이 설명하는 비율입니다. B는 다른 변수가 같을 때 그 변수가 1 늘면 Y가 바뀌는 양이고, β는 표준화 계수로 변수끼리 영향력을 비교할 때 씁니다. 계수의 p가 0.05보다 작으면 유의한 변수입니다.'],
+ ttest:['두 집단의 평균이 다른지 검정합니다.','예: 남녀의 시험 점수 평균 비교.','수치형 변수와 두 집단. 각 집단이 대략 정규분포여야 합니다(표본이 크면 덜 중요). 분산이 다르면 Welch 결과를 씁니다.','p가 0.05보다 작으면 평균 차이가 유의합니다. Cohen의 d는 차이의 크기로 0.2 작음, 0.5 중간, 0.8 큼입니다. Levene 검정 p가 0.05보다 작으면 분산이 달라 Welch t를 기준으로 봅니다.'],
+ paired:['같은 대상을 두 번 잰 값(전후, 두 조건)의 평균 차이를 검정합니다.','예: 같은 학생의 중간고사와 기말고사 비교.','같은 행에 두 측정값이 있어야 합니다. 차이값이 대략 정규분포여야 합니다.','p가 0.05보다 작으면 평균이 변했다고 봅니다. 평균 변화의 부호로 증가·감소를 판단하고, dz로 효과 크기를 봅니다.'],
+ anova:['세 집단 이상의 평균이 모두 같은지 F 검정으로 확인합니다.','예: 반별 성적 비교.','수치형 변수와 집단 변수. 각 집단이 정규분포이고 분산이 비슷하다고 가정합니다.','F 검정의 p가 0.05보다 작으면 적어도 한 집단의 평균이 다릅니다. 어느 집단끼리 다른지는 Bonferroni 사후검정 표에서 봅니다. η²는 집단이 설명하는 변동 비율로 0.01 작음, 0.06 중간, 0.14 큼입니다.'],
+ freq:['각 값이 몇 번 나왔는지와 비율을 셉니다.','범주형·서열형 변수의 구성을 볼 때 씁니다.','범주형 또는 서열형 변수 1개.','유효 %는 결측을 뺀 비율입니다. 서열형이면 누적 %로 "보통 이하가 몇 %"처럼 읽을 수 있습니다.'],
+ gof:['한 변수의 범주 비율이 모두 같은지(고르게 나뉘었는지) 카이제곱으로 검정합니다.','예: 세 가지 메뉴 선호가 고르게 나뉘는지 볼 때.','범주형 또는 서열형 변수 1개. 각 범주의 기대빈도가 5 이상이면 좋습니다.','p가 0.05보다 작으면 비율이 고르지 않습니다. 표준화 잔차가 2보다 크면 기대보다 많이, −2보다 작으면 적게 나온 범주입니다.'],
+ chi:['두 범주형 변수가 서로 관련 있는지(독립인지) 교차표로 검정합니다.','예: 반에 따라 만족도 분포가 다른지 볼 때.','범주형 또는 서열형 변수 2개. 기대빈도가 5 미만인 칸이 전체의 20%를 넘지 않아야 합니다.','p가 0.05보다 작으면 두 변수가 관련이 있습니다. Cramér의 V는 관련성 크기로 0.1 약함, 0.3 중간, 0.5 강함입니다. 행 백분율 표에서 어느 칸이 다른지 확인하세요.'],
+ ordsum:['서열형 변수(예: 낮음·보통·높음, 1~5점 척도)를 중앙값, 최빈값, 사분위수와 단계별 분포로 요약합니다.','설문 리커트 척도처럼 순서는 있지만 단계 사이 간격이 같다고 보기 어려운 변수를 요약할 때 씁니다.','서열형 변수 1개 이상. 단계 순서는 알려진 척도나 숫자 순서로 자동으로 정합니다.','중앙값은 가운데 응답자의 단계입니다. 막대에서 단계별 비율을 보고 응답이 어느 쪽으로 몰렸는지 확인하세요.'],
+ mwu:['두 집단의 값을 순위로 바꿔 어느 쪽이 더 큰 경향인지 검정합니다. 독립표본 t-검정의 비모수 버전입니다.','서열형 변수를 두 집단으로 비교할 때, 또는 수치형이지만 정규분포가 아니거나 이상치가 많을 때 씁니다.','서열형·수치형 변수와 두 집단. 정규성 가정이 필요 없습니다.','p가 0.05보다 작으면 두 집단의 분포가 다릅니다. 평균 순위가 높은 집단이 더 큰 값을 가지는 경향입니다. 효과크기 r은 0.1 작음, 0.3 중간, 0.5 큼입니다.'],
+ kw:['세 집단 이상의 값을 순위로 바꿔 집단 사이에 차이가 있는지 검정합니다. 일원분산분석의 비모수 버전입니다.','예: 반별 만족도(서열형) 비교.','서열형·수치형 변수와 집단 변수. 정규성 가정이 필요 없습니다.','p가 0.05보다 작으면 적어도 한 집단이 다릅니다. 어느 집단끼리 다른지는 Dunn 사후검정(Bonferroni 보정) 표에서 봅니다. ε²는 효과 크기입니다.'],
+ spear:['두 변수의 순위가 함께 움직이는지 Spearman 순위상관 ρ로 나타냅니다.','서열형 변수끼리, 또는 관계가 직선은 아니어도 한쪽으로 꾸준히 증가·감소하는지 볼 때 씁니다.','서열형·수치형 변수 2개 이상. 이상치에 덜 민감합니다.','ρ는 −1에서 1 사이이며 해석 기준은 Pearson r과 같습니다. p가 0.05보다 작으면 순위 관계가 있다고 봅니다.'],
+ wilcox:['같은 대상의 두 측정값 중 어느 쪽이 큰 경향인지 차이의 순위로 검정합니다. 대응표본 t-검정의 비모수 버전입니다.','전후 비교에서 값이 서열형이거나 차이가 정규분포가 아닐 때 씁니다.','같은 행에 두 서열형·수치형 값이 있어야 하고, 두 변수는 같은 척도여야 합니다. 차이가 0인 행은 제외합니다.','p가 0.05보다 작으면 값이 변했다고 봅니다. 증가·감소한 행 수로 방향을 확인하세요.'],
+ words:['자유 응답 글을 단어로 나눠 자주 나온 단어를 세고 워드클라우드로 보여 줍니다.','설문 의견, 후기처럼 글로 된 응답의 주제를 빠르게 훑을 때 씁니다.','텍스트형 변수 1개. 간단한 규칙으로 조사(은·는·이·가 등)를 떼어 내며, 형태소 분석기는 쓰지 않습니다.','빈도는 전체 등장 횟수, 응답 비율은 그 단어가 나온 응답의 비율입니다. 뜻이 같아도 표현이 다르면 따로 셉니다.'],
+ kmeans:['변수 값이 비슷한 행끼리 k개의 군집으로 묶습니다. 각 행을 가장 가까운 군집 중심에 배정하고 중심을 다시 계산하는 일을 바뀌지 않을 때까지 되풀이합니다.','고객·학생·지역처럼 대상을 비슷한 유형으로 나누고 싶을 때 씁니다.','수치형 변수 2개 이상. 거리로 계산하므로 변수 단위가 다르면 반드시 정규화해야 합니다. 예: 점수(0~100)와 시간(0~10)을 그대로 쓰면 점수 차이가 거리를 거의 다 차지합니다. 그래서 기본값은 z점수 표준화입니다.','군집별 평균 표에서 군집마다 어떤 변수가 높고 낮은지 보고 이름을 붙입니다. 군집 간/전체 제곱합 비율이 클수록, 실루엣이 1에 가까울수록 잘 나뉜 것입니다(0.5 이상 좋음, 0.25 미만 약함). 엘보 그래프로 군집 수를 정합니다.'],
+ pca:['서로 상관된 여러 변수를 서로 독립인 몇 개의 성분으로 요약합니다. 첫 성분이 가장 많은 변동을 설명합니다.','변수가 많을 때 핵심 차원을 찾거나, 지표를 하나로 합치거나, 다른 분석 전에 변수를 줄일 때 씁니다.','수치형 변수 2개 이상. 분산으로 계산하므로 단위가 다르면 정규화가 필요합니다. z점수 표준화를 하면 상관행렬로 분석하는 것과 같아 모든 변수가 같은 무게를 가집니다.','고유값 1 이상인 성분(표준화했을 때)을 남기는 것이 흔한 기준입니다. 적재량의 절댓값이 0.5 이상인 변수들을 보고 성분의 뜻을 해석합니다. 성분 점수는 각 행이 그 성분에서 어디쯤인지 보여 줍니다.'],
+ wordgrp:['집단마다 자주 쓰는 단어와, 다른 집단보다 특히 많이 쓰는 단어를 찾습니다.','예: 만족도가 높은 학생과 낮은 학생의 소감 비교.','텍스트형 변수와 집단 변수.','배수는 그 단어가 다른 집단보다 몇 배 많은 응답에 나왔는지입니다. 2배 이상이면 그 집단의 특징 단어로 볼 수 있습니다.']};
+const helpBody=a=>{const h=HELP[a.id];return `<p>${h[0]}</p><h4>언제 쓰나요</h4><p>${h[1]}</p><h4>필요한 데이터와 가정</h4><p>${h[2]}</p><h4>결과 읽는 법</h4><p>${h[3]}</p>${a.id=='words'?'<p>워드클라우드는 상위 60개 단어를 빈도에 비례한 크기로 가운데부터 나선형으로 배치한 그림입니다. 위치와 색에는 의미가 없습니다.</p>':''}${moreHTML(a)}`};
+function openHelp(id){const a=A.find(x=>x.id==id),d=$('#dlg');$('#dlgB').innerHTML=`<h3 id=dlgT>${a.name}</h3>${helpBody(a)}`;try{d.showModal()}catch{d.setAttribute('open','')}$('#dlgX').focus()}
+const STOP=new Set(['그리고','그래서','하지만','그런데','너무','정말','진짜','그냥','조금','많이','있어요','했어요','같아요','the','and','to','of','is','in','it','for','was','that','this','but']);
+const JOSA=['에서는','으로는','에서','에게','으로','부터','까지','처럼','보다','하고','이랑','은','는','이','가','을','를','에','의','도','로','와','과','만'];
+function toks(t){return(String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).map(w=>{for(const j of JOSA)if(w.length>=j.length+2&&w.endsWith(j))return w.slice(0,-j.length);return w}).filter(w=>w.length>=2&&!STOP.has(w))}
+function typeCount(){const c={};D.cols.forEach(x=>c[x.type]=(c[x.type]||0)+1);return Object.keys(TL).filter(k=>c[k]).map(k=>`${TL[k]} ${c[k]}`).join(', ')}
+
+const listFor=t=>({num:N_,nums:N_,grp:C_,rank:R_,ranks:R_,ords:O_,txt:T_,k:()=>['2','3','4','5','6','7','8'],std:()=>STD}[t]||(()=>[]))();
+const isCol=p=>!['lvl','k','std'].includes(p.t);
+function defaults(a){
+  const N=N_(),G=C_(),R=R_(),O=O_(),T=T_(),o={},by=k=>G.find(c=>c!=o.y&&k(levels(c).length))??G.find(c=>c!=o.y);
+  for(const p of a.ps){
+    if(p.t=='nums')o[p.k]=a.id=='reg'?N.filter(n=>n!=o.y).slice(0,3):N.slice(0,8);
+    else if(p.t=='ranks')o[p.k]=[...O,...N].slice(0,8);
+    else if(p.t=='ords')o[p.k]=O.slice(0,8);
+    else if(p.t=='num')o[p.k]=p.k=='x1'?N[Math.max(0,N.length-2)]:p.k=='x2'||p.k=='y'?N[N.length-1]:N[0];
+    else if(p.t=='rank')o[p.k]=a.id=='wilcox'?(N.length>=2?(p.k=='x1'?N[N.length-2]:N[N.length-1]):(p.k=='x1'?R[0]:R[1]??R[0])):(O[0]??N[N.length-1]);
+    else if(p.t=='grp')o[p.k]=['ttest','mwu'].includes(a.id)?by(n=>n==2):['anova','kw'].includes(a.id)?by(n=>n>=3&&n<=20):a.id=='wordgrp'?(O.find(n=>levels(n).length<=6)??by(n=>n>=2&&n<=6)):a.id=='gof'?(O[0]??G[0]):p.k=='c'?(O.find(n=>n!=o.r)??G.filter(n=>n!=o.r).pop()):G[0];
+    else if(p.t=='txt')o[p.k]=T[0];
+    else if(p.t=='k')o[p.k]='3';
+    else if(p.t=='std')o[p.k]=STD[0];
+    else if(p.t=='lvl'){const L=levels(o[p.of]);o[p.k]=p.k=='a'?L[0]:L[1]??L[0]}}
+  return o}
+function valid(a,o){return a.ps.every(p=>p.t=='lvl'?levels(o[p.of]).includes(o[p.k]):Array.isArray(o[p.k])?o[p.k].every(n=>listFor(p.t).includes(n)):listFor(p.t).includes(o[p.k]))}
+
+function desc(o){
+  if(!o.vars.length)throw E('수치형 변수를 하나 이상 고르세요.');
+  const rows=[],bx=[];
+  for(const v of o.vars){const all=nums(v),x=asc(all.filter(isFinite)),n=x.length;
+    if(!n){rows.push([v,0,all.length,null,null,null,null,null,null,null,null,null]);continue}
+    const m=mean(x),q1=qt(x,.25),md=qt(x,.5),q3=qt(x,.75);
+    rows.push([v,n,all.length-n,m,n>1?sd(x):null,x[0],q1,md,q3,x[n-1],skew(x),kurt(x)]);bx.push({l:v,x})}
+  const cv=rows.filter(r=>r[1]>1&&r[3]).map(r=>({v:r[0],cv:Math.abs(r[4]/r[3])})).sort((a,b)=>b.cv-a.cv),ms=sum(rows.map(r=>r[2]));
+  return{lead:cv.length>1?`상대적 변동이 가장 큰 변수는 ${cv[0].v}입니다 (변동계수 ${f(cv[0].cv*100,1)}%)`:`${o.vars.length}개 변수의 기술통계`,
+    figs:[{k:'분석 변수',v:o.vars.length+'개'},{k:'전체 행',v:D.n},{k:'결측값',v:ms},cv[0]&&{k:'최대 변동계수',v:f(cv[0].cv*100,1)+'%'}].filter(Boolean),
+    views:[V_('box','상자그림',()=>distChart(bx,'box',0)),V_('hist','히스토그램',()=>`<div class="hg ch">${bx.map(b=>hist(b.x,b.l)).join('')}</div><p class=mut>막대는 실제 분포, 빨간 곡선은 같은 평균과 표준편차의 정규분포입니다.</p>`),V_('violin','바이올린',()=>distChart(bx,'violin',0)),V_('strip','점 그래프',()=>distChart(bx,'strip',0))],
+    tables:[{name:'기술통계량',head:['변수','N','결측','평균','표준편차','최솟값','Q1','중앙값','Q3','최댓값','왜도','첨도'],fmt:['t',0,0,2,2,2,2,2,2,2,3,3],rows}]}}
+
+function freq(o){
+  const vals=cats(o.v),m=new Map();let ms=0;
+  for(const v of vals){if(v==null){ms++;continue}m.set(v,(m.get(v)||0)+1)}
+  if(!m.size)throw E('이 변수에는 값이 없습니다.');
+  const vn=D.n-ms,LV=levels(o.v),it=[...m].sort((a,b)=>LV.indexOf(a[0])-LV.indexOf(b[0]));let cu=0;
+  const rows=it.map(([l,n])=>{cu+=n;return[l,n,n/D.n*100,n/vn*100,cu/vn*100]});
+  if(ms)rows.push(['(결측)',ms,ms/D.n*100,null,null]);rows.push(['합계',D.n,100,null,null]);
+  const md=[...m].sort((a,b)=>b[1]-a[1])[0],show=it.slice(0,40);
+  return{lead:`${o.v}에서 가장 많은 값은 '${md[0]}'입니다 (${md[1]}건, ${f(md[1]/vn*100,1)}%)`,
+    figs:[{k:'범주 수',v:m.size},{k:'유효 응답',v:vn},{k:'결측',v:ms},{k:'최빈값 비율',v:f(md[1]/vn*100,1)+'%'}],
+    views:[V_('bar','막대',()=>bars(show.map(([l,n])=>({l,v:n,p:n/vn*100})),'blue')),V_('pie','원그래프',()=>donut(it.map(([l,n])=>({l,v:n}))),1),V_('pareto','파레토',()=>pareto(it.map(([l,n])=>({l,v:n}))))],
+    notes:[m.size>40&&`범주가 ${m.size}개라 그래프에는 앞의 40개만 보입니다. 표와 결과 파일에는 모두 들어 있습니다.`,col(o.v).type=='num'&&'수치형 변수의 빈도입니다. 값이 많으면 기술통계가 더 알맞습니다.'].filter(Boolean),
+    tables:[{name:'빈도표',head:['값','빈도','전체 %','유효 %','누적 %'],fmt:['t',0,1,1,1],rows}]}}
+
+function norm(o){
+  if(!o.vars.length)throw E('수치형 변수를 하나 이상 고르세요.');
+  const rows=[],hs=[];
+  for(const v of o.vars){const x=nums(v).filter(isFinite);if(x.length<4){rows.push([v,x.length,null,null,null,null,null,null,'표본 부족']);continue}
+    const{n,g1,g2}=moments(x),jb=n/6*(g1*g1+g2*g2/4),p=pX(jb,2);
+    rows.push([v,n,mean(x),sd(x),g1,g2,jb,p,sig(p)?'정규분포 아님':'정규성 가정 가능']);hs.push({l:v,x:asc(x)})}
+  const bad=rows.filter(r=>r[7]!=null&&sig(r[7]));
+  return{lead:bad.length?`${rows.length}개 중 ${bad.length}개 변수가 정규분포에서 벗어납니다 (${bad.map(r=>r[0]).join(', ')})`:`${rows.length}개 변수 모두 정규성 가정을 기각하지 않습니다`,
+    figs:[{k:'검정 변수',v:rows.length},{k:'정규성 기각',v:bad.length},{k:'유의수준',v:'0.05'}],
+    views:[V_('hist','히스토그램',()=>`<div class="hg ch">${hs.map(h=>hist(h.x,h.l)).join('')}</div><p class=mut>막대는 실제 분포, 빨간 곡선은 같은 평균과 표준편차의 정규분포입니다.</p>`),V_('qq','Q-Q 그림',()=>`<div class="hg w">${hs.map(h=>qqPlot(h.x,h.l)).join('')}</div><p class=mut>점이 빨간 대각선에 붙어 있을수록 정규분포에 가깝습니다. 양 끝이 대각선에서 휘면 꼬리가 정규분포보다 두껍거나 얇다는 뜻입니다.</p>`),V_('box','상자그림',()=>distChart(hs,'box',0))],
+    notes:['Jarque–Bera 검정은 왜도와 첨도로 판단하며, 표본이 작을 때(대략 30 미만) 검정력이 낮습니다.','왜도와 첨도는 표본 적률 기준이며, 첨도는 정규분포를 0으로 둔 초과첨도입니다.'],
+    tables:[{name:'정규성 검정',head:['변수','N','평균','표준편차','왜도','첨도','JB 통계량','p','판정'],fmt:['t',0,2,2,3,3,3,'p','t'],rows}]}}
+
+function corr(o,sp){
+  const v=o.vars;if(v.length<2)throw E('변수를 2개 이상 고르세요.');
+  const X=v.map(sp?rankv:nums),rs=sp?'ρ':'r',k=v.length,R=v.map(()=>Array(k).fill(1)),P=v.map(()=>Array(k).fill(null)),pr=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){const a=[],b=[];X[i].forEach((x,t)=>{if(isFinite(x)&&isFinite(X[j][t])){a.push(x);b.push(X[j][t])}});
+    const n=a.length,r=n>2?(sp?pearson(rankAvg(a).r,rankAvg(b).r):pearson(a,b)):NaN,t=r*Math.sqrt((n-2)/(1-r*r)),p=isFinite(r)?(Math.abs(r)>=1?0:pT(t,n-2)):NaN;
+    R[i][j]=R[j][i]=r;P[i][j]=P[j][i]=p;pr.push([v[i],v[j],n,r,p,rLab(r),sig(p)?'유의':'유의하지 않음'])}
+  const top=[...pr].filter(r=>isFinite(r[3])).sort((a,b)=>Math.abs(b[3])-Math.abs(a[3]))[0],ns=pr.filter(r=>sig(r[4])).length;
+  return{lead:top?`가장 강한 ${sp?'순위 ':''}상관은 ${top[0]}–${top[1]}입니다 (${rs} = ${f(top[3])}, ${pt(top[4])})`:'상관을 계산할 수 없습니다',
+    figs:[{k:'변수',v:k},{k:'변수 쌍',v:pr.length},{k:'유의한 쌍',v:ns},top&&{k:`최대 |${rs}|`,v:f(Math.abs(top[3]))}].filter(Boolean),
+    views:[V_('heat','히트맵',()=>heat(v,R),1),V_('pairs','산점도',()=>pairScatter(v,X,R,rs)+(sp?'<p class=mut>Spearman이므로 순위로 바꾼 값을 그렸습니다.</p>':'')),V_('bars','상관 막대',()=>divBars([...pr].filter(r=>isFinite(r[3])).sort((a,b)=>Math.abs(b[3])-Math.abs(a[3])).map(r=>({l:`${r[0]}–${r[1]}`,v:r[3]})),1)+`<p class=mut>변수 쌍을 상관이 강한 순서로 놓았습니다. 파란색은 양, 빨간색은 음의 ${rs}입니다.</p>`)],notes:[sp&&'Spearman ρ는 각 변수를 순위로 바꾼 뒤 구한 상관입니다. 서열형 변수는 단계 순서를 순위로 썼습니다.','결측값은 쌍별로 제외했습니다. 상관은 인과관계를 뜻하지 않습니다.'].filter(Boolean),
+    tables:[{name:sp?'쌍별 순위상관':'쌍별 상관',head:['변수 1','변수 2','N',rs,'p','강도','판정'],fmt:['t','t',0,3,'p','t','t'],rows:pr},
+      {name:sp?'Spearman ρ 행렬':'상관계수 행렬',mx:1,head:['',...v],fmt:['t',...v.map(()=>3)],rows:R.map((r,i)=>[v[i],...r])},
+      {name:'p 값 행렬',mx:1,head:['',...v],fmt:['t',...v.map(()=>'p')],rows:P.map((r,i)=>[v[i],...r])}]}}
+
+function reg(o){
+  const xs=o.xs.filter(x=>x!=o.y);if(!xs.length)throw E('종속변수와 다른 독립변수를 하나 이상 고르세요.');
+  const Y=nums(o.y),Xc=xs.map(nums),id=[];Y.forEach((y,i)=>{if(isFinite(y)&&Xc.every(c=>isFinite(c[i])))id.push(i)});
+  const n=id.length,p=xs.length+1;if(n<=p+1)throw E(`분석에 쓸 수 있는 행(${n})이 독립변수 수에 비해 너무 적습니다.`);
+  const X=id.map(i=>[1,...Xc.map(c=>c[i])]),y=id.map(i=>Y[i]);
+  const XtX=Array.from({length:p},(_,a)=>Array.from({length:p},(_,b)=>sum(X.map(r=>r[a]*r[b])))),Xty=Array.from({length:p},(_,a)=>sum(X.map((r,t)=>r[a]*y[t])));
+  const Iv=inv(XtX),b=Iv.map(r=>sum(r.map((v,j)=>v*Xty[j]))),yh=X.map(r=>sum(r.map((v,j)=>v*b[j]))),res=y.map((v,t)=>v-yh[t]);
+  const my=mean(y),sse=sum(res.map(e=>e*e)),sst=sum(y.map(v=>(v-my)**2)),df2=n-p,s2=sse/df2,r2=1-sse/sst,adj=1-(1-r2)*(n-1)/df2,F=((sst-sse)/(p-1))/s2,pf=pF(F,p-1,df2),tq=tc(df2),sy=sd(y);
+  const co=b.map((B,j)=>{const se=Math.sqrt(Iv[j][j]*s2),t=B/se,pv=pT(t,df2);return[j?xs[j-1]:'(상수)',B,se,j?B*sd(X.map(r=>r[j]))/sy:null,t,pv,B-tq*se,B+tq*se]});
+  const sg=co.slice(1).filter(r=>sig(r[5]));
+  return{lead:`${xs.length}개 독립변수가 ${o.y} 변동의 ${f(r2*100,1)}%를 설명합니다 (R² = ${f(r2,3)}, ${pt(pf)})`,
+    figs:[{k:'R²',v:f(r2,3)},{k:'수정된 R²',v:f(adj,3)},{k:`F(${p-1}, ${df2})`,v:f(F)},{k:'모형 p',v:fp(pf)},{k:'N',v:n}],
+    views:[V_('fit','실제 vs 예측',()=>scatter(yh,y,'예측값',`실제 ${o.y}`)),V_('resid','잔차 그림',()=>scat2(yh,res,null,'예측값','잔차',null,(P,xa,xb)=>{const[p1,q1]=P(xa,0),[p2,q2]=P(xb,0);return `<line x1=${p1} y1=${q1} x2=${p2} y2=${q2} stroke="var(--red)" stroke-dasharray="5 4" stroke-width=1.5 />`})+'<p class=mut>잔차가 0 주변에 고르게 흩어져 있으면 선형성과 등분산 가정이 맞습니다. 깔때기나 곡선 모양이 보이면 가정을 의심해 보세요.</p>'),V_('qq','잔차 Q-Q',()=>`<div class="hg w">${qqPlot(res,'잔차')}</div><p class=mut>점이 대각선에 붙어 있으면 잔차가 정규분포를 따른다고 볼 수 있습니다.</p>`),V_('beta','표준화 계수',()=>meanChart(co.slice(1).map(r=>{const k=r[1]?r[3]/r[1]:0;return{l:r[0],m:r[3],lo:r[6]*k,hi:r[7]*k}}),'amber','점은 표준화 계수 β, 막대는 95% 신뢰구간입니다. 막대가 점선(0)을 지나면 유의하지 않습니다.',1))],
+    text:[sg.length?sg.map(r=>`${jj(r[0],'이','가')} 1 증가하면 다른 변수가 같을 때 ${jj(o.y,'은','는')} 평균 ${f(Math.abs(r[1]),3)} ${r[1]>0?'증가':'감소'}합니다 (${pt(r[5])}).`).join(' '):'유의수준 0.05에서 유의한 독립변수가 없습니다.',
+      `모형 전체는 ${sig(pf)?'유의합니다':'유의하지 않습니다'}, F(${p-1}, ${df2}) = ${f(F)}, ${pt(pf)}.`],
+    notes:[Y.length-n>0&&`결측값이 있는 ${Y.length-n}개 행은 제외했습니다(목록별 제외).`,'β는 표준화 계수로, 독립변수끼리 영향력을 비교할 때 씁니다. 결과 파일에 행별 예측값과 잔차가 들어 있습니다.'].filter(Boolean),
+    tables:[{name:'모형 요약',head:['R','R²','수정된 R²','추정 표준오차','F','df1','df2','p','N'],fmt:[3,3,3,3,2,0,0,'p',0],rows:[[Math.sqrt(r2),r2,adj,Math.sqrt(s2),F,p-1,df2,pf,n]]},
+      {name:'회귀계수',head:['항','B','표준오차','β','t','p','95% CI 하한','95% CI 상한'],fmt:['t',3,3,3,2,'p',3,3],rows:co}],
+    extra:[{name:'예측값과 잔차',head:['행 번호',o.y,'예측값','잔차'],fmt:[0,3,3,3],rows:id.map((i,t)=>[i+1,y[t],yh[t],res[t]])}]}}
+
+function ttest(o){
+  if(o.a==null||o.b==null||o.a==o.b)throw E('집단 변수에서 서로 다른 두 집단을 고르세요.');
+  const G=groups(o.y,o.g),x1=G.get(o.a)||[],x2=G.get(o.b)||[];if(x1.length<2||x2.length<2)throw E('두 집단 모두 값이 2개 이상 있어야 합니다.');
+  const n1=x1.length,n2=x2.length,m1=mean(x1),m2=mean(x2),v1=vari(x1),v2=vari(x2),df=n1+n2-2,sp=((n1-1)*v1+(n2-1)*v2)/df,dif=m1-m2;
+  const ses=Math.sqrt(sp*(1/n1+1/n2)),ts=dif/ses,ps=pT(ts,df),sew=Math.sqrt(v1/n1+v2/n2),tw=dif/sew,dfw=sew**4/((v1/n1)**2/(n1-1)+(v2/n2)**2/(n2-1)),pw=pT(tw,dfw),d=dif/Math.sqrt(sp),lv=levene([x1,x2]);
+  const gr=[[o.a,x1],[o.b,x2]].map(([l,x])=>{const n=x.length,m=mean(x),s=sd(x),se=s/Math.sqrt(n),q=tc(n-1);return[l,n,m,s,se,m-q*se,m+q*se]});
+  const eq=!sig(lv.p),use=eq?{t:ts,df,p:ps,nm:'Student'}:{t:tw,df:dfw,p:pw,nm:'Welch'};
+  return{lead:sig(use.p)?`${jj(o.a,'과','와')} ${o.b}의 ${o.y} 평균은 유의하게 다릅니다 (차이 ${f(dif)}, ${pt(use.p)})`:`${jj(o.a,'과','와')} ${o.b}의 ${o.y} 평균에는 유의한 차이가 없습니다 (${pt(use.p)})`,
+    figs:[{k:'평균 차이',v:f(dif)},{k:`${use.nm} t`,v:f(use.t)},{k:'자유도',v:f(use.df,1)},{k:'p-값',v:fp(use.p)},{k:"Cohen's d",v:f(d)}],
+    views:grpViews(V_('mean','평균·신뢰구간',()=>meanChart(gr.map(r=>({l:r[0],m:r[2],lo:r[5],hi:r[6]})),'red')),[{l:o.a,x:asc(x1)},{l:o.b,x:asc(x2)}],'red'),
+    text:[`${o.a} 집단(M = ${f(m1)}, SD = ${f(Math.sqrt(v1))}, n = ${n1})과 ${o.b} 집단(M = ${f(m2)}, SD = ${f(Math.sqrt(v2))}, n = ${n2})의 차이는 ${sig(use.p)?'유의했습니다':'유의하지 않았습니다'}, t(${f(use.df,1)}) = ${f(use.t)}, ${pt(use.p)}, 효과크기 d = ${f(d)} (${dLab(d)}).`,
+      `Levene 등분산 검정 결과 ${eq?'분산이 같다고 볼 수 있어 Student t를 기준으로':'두 집단의 분산이 달라 Welch t를 기준으로'} 해석했습니다 (F = ${f(lv.F)}, ${pt(lv.p)}).`],
+    notes:[G.size>2&&`${o.g}에는 집단이 ${G.size}개 있습니다. 셋 이상을 함께 비교하려면 일원분산분석을 쓰세요.`].filter(Boolean),
+    tables:[{name:'집단별 기술통계',head:['집단','N','평균','표준편차','표준오차','95% CI 하한','95% CI 상한'],fmt:['t',0,2,2,3,2,2],rows:gr},
+      {name:'t-검정',head:['방법','t','자유도','p','평균 차이','95% CI 하한','95% CI 상한'],fmt:['t',3,2,'p',3,3,3],rows:[['Student (등분산 가정)',ts,df,ps,dif,dif-tc(df)*ses,dif+tc(df)*ses],['Welch (등분산 가정 안 함)',tw,dfw,pw,dif,dif-tc(dfw)*sew,dif+tc(dfw)*sew]]},
+      {name:'Levene 등분산 검정 (중앙값 기준)',head:['F','df1','df2','p'],fmt:[3,0,0,'p'],rows:[[lv.F,lv.df1,lv.df2,lv.p]]}]}}
+
+function paired(o){
+  if(o.x1==o.x2)throw E('서로 다른 두 변수를 고르세요.');
+  const a=nums(o.x1),b=nums(o.x2),x=[],y=[];a.forEach((v,i)=>{if(isFinite(v)&&isFinite(b[i])){x.push(v);y.push(b[i])}});
+  const n=x.length;if(n<3)throw E('두 변수 모두 값이 있는 행이 3개 이상 필요합니다.');
+  const d=y.map((v,i)=>v-x[i]),md=mean(d),sdd=sd(d),se=sdd/Math.sqrt(n),t=md/se,df=n-1,p=pT(t,df),q=tc(df),dz=md/sdd,r=pearson(x,y);
+  const gr=[[o.x1,x],[o.x2,y]].map(([l,v])=>{const m=mean(v),s=sd(v),e=s/Math.sqrt(n);return[l,n,m,s,e,m-q*e,m+q*e]});
+  return{lead:sig(p)?`${o.x1}에서 ${o.x2}로 평균이 유의하게 ${md>0?'증가':'감소'}했습니다 (차이 ${f(md)}, ${pt(p)})`:`${jj(o.x1,'과','와')} ${o.x2}의 평균에는 유의한 차이가 없습니다 (${pt(p)})`,
+    figs:[{k:'평균 변화',v:(md>0?'+':'')+f(md)},{k:'t',v:f(t)},{k:'자유도',v:df},{k:'p-값',v:fp(p)},{k:'효과크기 dz',v:f(dz)}],
+    views:[V_('mean','평균·신뢰구간',()=>meanChart(gr.map(r=>({l:r[0],m:r[2],lo:r[5],hi:r[6]})),'red')),V_('slope','전후 선 그림',()=>slope(x,y,o.x1,o.x2)),V_('diff','차이 히스토그램',()=>`<div class=hg>${hist(d,`차이 (${o.x2} − ${o.x1})`)}</div><p class=mut>0보다 오른쪽에 많으면 증가한 행이 많다는 뜻입니다.</p>`),V_('box','상자그림',()=>distChart([{l:o.x1,x:asc(x)},{l:o.x2,x:asc(y)}],'box',1,'red'))],
+    text:[`대응표본 t-검정 결과, 차이(${o.x2} − ${o.x1})의 평균은 ${f(md)} (SD = ${f(sdd)})로 ${sig(p)?'유의했습니다':'유의하지 않았습니다'}, t(${df}) = ${f(t)}, ${pt(p)}, dz = ${f(dz)} (${dLab(dz)}).`],
+    notes:[a.length-n>0&&`둘 중 하나라도 결측인 ${a.length-n}개 행은 제외했습니다.`].filter(Boolean),
+    tables:[{name:'변수별 기술통계',head:['변수','N','평균','표준편차','표준오차','95% CI 하한','95% CI 상한'],fmt:['t',0,2,2,3,2,2],rows:gr},
+      {name:'대응표본 t-검정',head:['평균 차이','차이 SD','표준오차','95% CI 하한','95% CI 상한','t','자유도','p','두 변수 상관 r'],fmt:[3,3,3,3,3,3,0,'p',3],rows:[[md,sdd,se,md-q*se,md+q*se,t,df,p,r]]}]}}
+
+function anova(o){
+  const G=groups(o.y,o.g),ks=[...G.keys()],gs=ks.map(k=>G.get(k));
+  if(ks.length<2)throw E('집단 변수에 집단이 2개 이상 있어야 합니다.');if(ks.length>30)throw E(`집단이 ${ks.length}개로 너무 많습니다. 범주형 집단 변수를 고르세요.`);
+  const a=aov(gs);if(a.df2<1)throw E('표본이 너무 적습니다.');
+  const msb=a.ssb/a.df1,msw=a.ssw/a.df2,eta=a.ssb/(a.ssb+a.ssw),lv=gs.every(g=>g.length>1)?levene(gs):null,q=tc(a.df2);
+  const gr=ks.map((k,i)=>{const x=gs[i],n=x.length,m=mean(x),s=n>1?sd(x):null,e=Math.sqrt(msw/n);return[k,n,m,s,m-q*e,m+q*e]});
+  const m=ks.length*(ks.length-1)/2,ph=[];
+  for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++){const df=gr[i][2]-gr[j][2],se=Math.sqrt(msw*(1/gr[i][1]+1/gr[j][1])),t=df/se,p=pT(t,a.df2);ph.push([ks[i],ks[j],df,se,t,p,Math.min(1,p*m),sig(Math.min(1,p*m))?'유의':''])}
+  const sp=ph.filter(r=>r[7]);
+  return{lead:sig(a.p)?`${o.g}에 따라 ${o.y} 평균이 유의하게 다릅니다 (F = ${f(a.F)}, ${pt(a.p)})`:`${o.g}에 따른 ${o.y} 평균 차이는 유의하지 않습니다 (${pt(a.p)})`,
+    figs:[{k:`F(${a.df1}, ${a.df2})`,v:f(a.F)},{k:'p-값',v:fp(a.p)},{k:'η² (효과크기)',v:f(eta,3)},{k:'집단 수',v:ks.length},{k:'N',v:a.N}],
+    views:grpViews(V_('mean','평균·신뢰구간',()=>meanChart(gr.map(r=>({l:r[0],m:r[2],lo:r[4],hi:r[5]})),'red')),ks.map((k,i)=>({l:k,x:asc(gs[i])})),'red'),
+    text:[`일원분산분석 결과 F(${a.df1}, ${a.df2}) = ${f(a.F)}, ${pt(a.p)}, η² = ${f(eta,3)} (${eLab(eta)})입니다.`,
+      sig(a.p)?(sp.length?`Bonferroni 사후검정에서 차이가 난 쌍: ${sp.map(r=>`${r[0]}–${r[1]}`).join(', ')}.`:'Bonferroni 사후검정에서는 유의한 쌍이 없습니다.'):'',
+      lv?`Levene 등분산 검정: F = ${f(lv.F)}, ${pt(lv.p)}${sig(lv.p)?' — 분산이 같지 않으므로 해석에 주의하세요.':'.'}`:''].filter(Boolean),
+    notes:['그래프와 표의 신뢰구간은 통합 오차분산(MS 집단 내)을 사용했습니다.'],
+    tables:[{name:'분산분석표',head:['변동원','제곱합','자유도','평균제곱','F','p'],fmt:['t',3,0,3,3,'p'],rows:[['집단 간',a.ssb,a.df1,msb,a.F,a.p],['집단 내',a.ssw,a.df2,msw,null,null],['합계',a.ssb+a.ssw,a.N-1,null,null,null]]},
+      {name:'집단별 기술통계',head:['집단','N','평균','표준편차','95% CI 하한','95% CI 상한'],fmt:['t',0,2,2,2,2],rows:gr},
+      {name:'사후검정 (Bonferroni)',head:['집단 1','집단 2','평균 차이','표준오차','t','p','보정 p','판정'],fmt:['t','t',3,3,3,'p','p','t'],rows:ph}]}}
+
+function chi(o){
+  if(o.r==o.c)throw E('서로 다른 두 변수를 고르세요.');
+  const R=cats(o.r),Cc=cats(o.c),pr=[];R.forEach((v,i)=>{if(v!=null&&Cc[i]!=null)pr.push([v,Cc[i]])});
+  const s0=new Set(pr.map(p=>p[0])),s1=new Set(pr.map(p=>p[1])),rl=levels(o.r).filter(v=>s0.has(v)),cl=levels(o.c).filter(v=>s1.has(v));
+  if(rl.length<2||cl.length<2)throw E('두 변수 모두 범주가 2개 이상이어야 합니다.');if(rl.length*cl.length>600)throw E('범주가 너무 많습니다. 범주형 변수를 고르세요.');
+  const O=rl.map(()=>cl.map(()=>0));for(const[a,b]of pr)O[rl.indexOf(a)][cl.indexOf(b)]++;
+  const rs=O.map(sum),cs=cl.map((_,j)=>sum(O.map(r=>r[j]))),N=pr.length,Ex=rl.map((_,i)=>cl.map((_,j)=>rs[i]*cs[j]/N));
+  let x2=0,lo=0;O.forEach((r,i)=>r.forEach((o,j)=>{const e=Ex[i][j];x2+=(o-e)**2/e;if(e<5)lo++}));
+  const df=(rl.length-1)*(cl.length-1),p=pX(x2,df),V=Math.sqrt(x2/(N*Math.min(rl.length-1,cl.length-1))),cells=rl.length*cl.length;
+  return{lead:sig(p)?`${jj(o.r,'과','와')} ${jj(o.c,'은','는')} 서로 관련이 있습니다 (χ² = ${f(x2)}, ${pt(p)}, Cramér V = ${f(V)})`:`${jj(o.r,'과','와')} ${o.c} 사이에 유의한 관련이 없습니다 (${pt(p)})`,
+    figs:[{k:'χ²',v:f(x2)},{k:'자유도',v:df},{k:'p-값',v:fp(p)},{k:"Cramér's V",v:f(V)},{k:'N',v:N}],
+    views:[V_('stack','100% 누적 막대',()=>stacked(rl,cl,O)),V_('group','묶은 막대',()=>grouped(rl,cl,O,0)),V_('resid','잔차 히트맵',()=>heatGrid(rl,cl,O.map((r,i)=>r.map((v,j)=>(v-Ex[i][j])/Math.sqrt(Ex[i][j]))),{sc:3,note:'표준화 잔차 = (관측 − 기대) ÷ √기대. 파란색은 기대보다 많고 빨간색은 적은 칸이며, 절댓값이 2를 넘으면 눈에 띄게 다른 칸입니다.'})),V_('count','빈도 히트맵',()=>heatGrid(rl,cl,O,{d:0,div:false,note:'색이 진할수록 빈도가 많습니다.'}))],text:[`행(${o.r})마다 ${o.c}의 구성비를 보여 줍니다. 관련성의 강도는 ${rLab(V)} 수준입니다.`],
+    notes:[lo&&`기대빈도가 5 미만인 셀이 ${lo}개(${f(lo/cells*100,0)}%)입니다.${lo/cells>.2?' 20%를 넘으므로 범주를 합치거나 Fisher 정확검정을 고려하세요.':''}`].filter(Boolean),
+    tables:[{name:'교차표 (관측빈도)',mx:1,head:[`${o.r} \\ ${o.c}`,...cl,'합계'],fmt:['t',...cl.map(()=>0),0],rows:[...rl.map((r,i)=>[r,...O[i],rs[i]]),['합계',...cs,N]]},
+      {name:'행 백분율 (%)',mx:1,head:[`${o.r} \\ ${o.c}`,...cl],fmt:['t',...cl.map(()=>1)],rows:rl.map((r,i)=>[r,...O[i].map(v=>v/rs[i]*100)])},
+      {name:'기대빈도',mx:1,head:[`${o.r} \\ ${o.c}`,...cl],fmt:['t',...cl.map(()=>2)],rows:rl.map((r,i)=>[r,...Ex[i]])},
+      {name:'카이제곱 검정',head:['통계량','값','자유도','p'],fmt:['t',3,0,'p'],rows:[['Pearson χ²',x2,df,p],["Cramér's V",V,null,null],['유효 N',N,null,null]]}]}}
+
+function grpChart(y,ks,G,c){const ordY=col(y).type=='ord';
+  if(ordY){const L=levels(y);return stacked(ks,L,ks.map(k=>L.map((_,i)=>G.get(k).filter(v=>v==i+1).length)))}
+  return meanChart(ks.map(k=>{const x=asc(G.get(k));return{l:k,m:qt(x,.5),lo:qt(x,.25),hi:qt(x,.75)}}),c,'점은 중앙값, 막대는 1~3사분위 범위입니다.')}
+function ordViews(y,ks,G,mr){const L=col(y).type=='ord'?levels(y):null,first=V_(L?'stack':'med',L?'100% 누적 막대':'중앙값·사분위',()=>grpChart(y,ks,G,'violet'));
+  const rk=V_('rank','평균 순위',()=>bars(ks.map((k,i)=>({l:k,v:+mr[i].toFixed(1),p:null})),'violet')+'<p class=mut>모든 값을 함께 순위로 바꾼 뒤 집단별로 평균한 값입니다. 검정은 이 평균 순위의 차이를 봅니다.</p>');
+  if(L)return[first,V_('likert','발산형 막대',()=>likert(ks.map(k=>({l:k,cnt:L.map((_,i)=>G.get(k).filter(v=>v==i+1).length)})),L)),V_('group','묶은 막대',()=>grouped(ks,L,ks.map(k=>L.map((_,i)=>G.get(k).filter(v=>v==i+1).length)),1)+'<p class=mut>집단 안에서 각 단계가 차지하는 비율(%)입니다.</p>'),rk];
+  return[...grpViews(first,ks.map(k=>({l:k,x:asc(G.get(k))})),'violet'),rk]}
+const medLab=(y,x)=>{const m=qt(asc(x),.5);return col(y).type=='ord'?levels(y)[Math.round(m)-1]:m};
+function ordsum(o){
+  if(!o.vars.length)throw E('서열형 변수를 하나 이상 고르세요.');
+  const rows=[],dist=[],ch=[],oc=[];
+  for(const v of o.vars){const L=levels(v),x=asc(rankv(v).filter(isFinite)),n=x.length;if(!n)continue;
+    const lab=q=>L[Math.round(qt(x,q))-1],cnt=L.map((_,i)=>x.filter(c=>c==i+1).length),mo=L[cnt.indexOf(Math.max(...cnt))];
+    rows.push([v,n,lab(.5),mo,lab(.25),lab(.75),mean(x),L.length]);L.forEach((l,i)=>dist.push([v,l,cnt[i],cnt[i]/n*100]));oc.push({l:v,L,cnt});
+    ch.push(`<h4>${esc(v)}</h4>`+stacked([v],L,[cnt]))}
+  if(!rows.length)throw E('값이 없습니다.');
+  return{lead:rows.length==1?`${rows[0][0]}의 중앙값은 '${rows[0][2]}', 가장 많은 응답은 '${rows[0][3]}'입니다`:'중앙값: '+rows.map(r=>`${r[0]} '${r[2]}'`).join(', '),
+    figs:[{k:'서열형 변수',v:rows.length},{k:'응답 수 (첫 변수)',v:rows[0][1]},{k:'중앙값 (첫 변수)',v:rows[0][2]}],
+    views:[V_('stack','100% 누적 막대',()=>{const gp=new Map();oc.forEach(c=>{const k=c.L.join('\u0001');if(!gp.has(k))gp.set(k,[]);gp.get(k).push(c)});return [...gp.values()].map(g=>stacked(g.map(c=>c.l),g[0].L,g.map(c=>c.cnt))).join('')}),V_('likert','발산형 막대',()=>{const gp=new Map();oc.forEach(c=>{const k=c.L.join('\u0001');if(!gp.has(k))gp.set(k,[]);gp.get(k).push(c)});return [...gp.values()].map(g=>likert(g,g[0].L)).join('')}),V_('bar','단계별 막대',()=>`<div class="hg w">${oc.map(c=>{const n=sum(c.cnt);return `<div><h4>${esc(c.l)}</h4>${bars(c.L.map((l,i)=>({l,v:c.cnt[i],p:c.cnt[i]/n*100})),'violet')}</div>`}).join('')}</div>`)],
+    notes:['순위점수는 가장 낮은 단계를 1로 매긴 값입니다. 서열형은 단계 사이 간격이 같다고 볼 수 없어 평균보다 중앙값으로 요약합니다.','중앙값이 두 단계 사이에 걸리면 반올림한 단계로 표시합니다.'],
+    tables:[{name:'서열형 요약',head:['변수','N','중앙값','최빈값','Q1','Q3','평균 순위점수','단계 수'],fmt:['t',0,'t','t','t','t',2,0],rows},
+      {name:'단계별 분포',head:['변수','단계','빈도','%'],fmt:['t','t',0,1],rows:dist}]}}
+function mwu(o){
+  if(o.a==null||o.b==null||o.a==o.b)throw E('집단 변수에서 서로 다른 두 집단을 고르세요.');if(o.y==o.g)throw E('검정 변수와 집단 변수를 다르게 고르세요.');
+  const G=groups(o.y,o.g,1),x1=G.get(o.a)||[],x2=G.get(o.b)||[];if(x1.length<2||x2.length<2)throw E('두 집단 모두 값이 2개 이상 있어야 합니다.');
+  const n1=x1.length,n2=x2.length,N=n1+n2,{r,T}=rankAvg(x1.concat(x2)),R1=sum(r.slice(0,n1)),R2=sum(r.slice(n1));
+  const U1=R1-n1*(n1+1)/2,mu=n1*n2/2,sg=Math.sqrt(n1*n2/12*((N+1)-T/(N*(N-1)))),z=sg>0?(U1-mu-Math.sign(U1-mu)*.5)/sg:0,p=sg>0?pZ(z):1,er=Math.abs(z)/Math.sqrt(N);
+  const hi=R1/n1>R2/n2?o.a:o.b,sub=new Map([[o.a,x1],[o.b,x2]]);
+  return{lead:sig(p)?`${o.y}는 ${hi} 집단이 유의하게 더 높은 경향입니다 (U = ${f(U1,1)}, ${pt(p)})`:`${jj(o.a,'과','와')} ${o.b}의 ${o.y} 분포에는 유의한 차이가 없습니다 (${pt(p)})`,
+    figs:[{k:'U',v:f(U1,1)},{k:'z',v:f(z)},{k:'p-값',v:fp(p)},{k:'효과크기 r',v:f(er)},{k:'N',v:N}],
+    views:ordViews(o.y,[o.a,o.b],sub,[R1/n1,R2/n2]),
+    text:[`Mann–Whitney U 검정 결과 U = ${f(U1,1)}, z = ${f(z)}, ${pt(p)}, r = ${f(er)} (${rLab(er)})입니다. 평균 순위는 ${o.a} ${f(R1/n1,1)}, ${o.b} ${f(R2/n2,1)}입니다.`],
+    notes:['동점 보정과 연속성 보정을 한 정규근사 p 값입니다.',G.size>2&&`${o.g}에는 집단이 ${G.size}개 있습니다. 셋 이상을 함께 비교하려면 Kruskal–Wallis를 쓰세요.`].filter(Boolean),
+    tables:[{name:'집단별 순위',head:['집단','N','중앙값','평균 순위','순위합'],fmt:['t',0,col(o.y).type=='ord'?'t':2,2,1],rows:[[o.a,n1,medLab(o.y,x1),R1/n1,R1],[o.b,n2,medLab(o.y,x2),R2/n2,R2]]},
+      {name:'Mann–Whitney U 검정',head:['U','z','p','효과크기 r'],fmt:[1,3,'p',3],rows:[[U1,z,p,er]]}]}}
+function kw(o){
+  if(o.y==o.g)throw E('검정 변수와 집단 변수를 다르게 고르세요.');
+  const G=groups(o.y,o.g,1),ks=[...G.keys()].filter(k=>G.get(k).length);if(ks.length<2)throw E('집단이 2개 이상 있어야 합니다.');if(ks.length>30)throw E('집단이 너무 많습니다.');
+  const all=ks.flatMap(k=>G.get(k)),N=all.length,k=ks.length,{r,T}=rankAvg(all);let off=0;
+  const gr=ks.map(g=>{const n=G.get(g).length,Rs=sum(r.slice(off,off+n));off+=n;return{g,n,Rs,mr:Rs/n}});
+  let H=12/(N*(N+1))*sum(gr.map(x=>x.Rs**2/x.n))-3*(N+1);const C=1-T/(N**3-N);if(C>0)H/=C;
+  const df=k-1,p=pX(H,df),eps=H/((N**2-1)/(N+1)),S2=N*(N+1)/12-T/(12*(N-1)),m=k*(k-1)/2,ph=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){const z=(gr[i].mr-gr[j].mr)/Math.sqrt(S2*(1/gr[i].n+1/gr[j].n)),pr=pZ(z),pb=Math.min(1,pr*m);ph.push([gr[i].g,gr[j].g,gr[i].mr-gr[j].mr,z,pr,pb,sig(pb)?'유의':''])}
+  const sp=ph.filter(x=>x[6]);
+  return{lead:sig(p)?`${o.g}에 따라 ${o.y}가 유의하게 다릅니다 (H = ${f(H)}, ${pt(p)})`:`${o.g}에 따른 ${o.y} 차이는 유의하지 않습니다 (${pt(p)})`,
+    figs:[{k:`H (자유도 ${df})`,v:f(H)},{k:'p-값',v:fp(p)},{k:'효과크기 ε²',v:f(eps,3)},{k:'집단 수',v:k},{k:'N',v:N}],
+    views:ordViews(o.y,ks,G,gr.map(x=>x.mr)),
+    text:[`Kruskal–Wallis 검정 결과 H(${df}) = ${f(H)}, ${pt(p)}, ε² = ${f(eps,3)}입니다.`,sig(p)?(sp.length?`Dunn 사후검정에서 차이가 난 쌍: ${sp.map(x=>`${x[0]}–${x[1]}`).join(', ')}.`:'Dunn 사후검정에서는 유의한 쌍이 없습니다.'):''].filter(Boolean),
+    notes:['H는 동점 보정을 했습니다.'],
+    tables:[{name:'집단별 순위',head:['집단','N','중앙값','평균 순위'],fmt:['t',0,col(o.y).type=='ord'?'t':2,2],rows:gr.map(x=>[x.g,x.n,medLab(o.y,G.get(x.g)),x.mr])},
+      {name:'Kruskal–Wallis 검정',head:['H','자유도','p','ε²'],fmt:[3,0,'p',3],rows:[[H,df,p,eps]]},
+      {name:'사후검정 (Dunn, Bonferroni)',head:['집단 1','집단 2','평균 순위 차이','z','p','보정 p','판정'],fmt:['t','t',2,3,'p','p','t'],rows:ph}]}}
+function wilcox(o){
+  if(o.x1==o.x2)throw E('서로 다른 두 변수를 고르세요.');
+  const a=rankv(o.x1),b=rankv(o.x2),x=[],y=[];a.forEach((v,i)=>{if(isFinite(v)&&isFinite(b[i])){x.push(v);y.push(b[i])}});
+  const d=y.map((v,i)=>v-x[i]),nz=d.filter(v=>v!=0),n=nz.length,up=nz.filter(v=>v>0).length,dn=n-up,ti=d.length-n;
+  if(n<3)throw E('차이가 0이 아닌 행이 3개 이상 필요합니다.');
+  const{r,T}=rankAvg(nz.map(Math.abs)),Wp=sum(r.filter((_,i)=>nz[i]>0)),Wm=n*(n+1)/2-Wp,mu=n*(n+1)/4,sg=Math.sqrt(n*(n+1)*(2*n+1)/24-T/48),z=(Wp-mu)/sg,p=pZ(z),er=Math.abs(z)/Math.sqrt(n);
+  const ok=col(o.x1).type==col(o.x2).type&&(col(o.x1).type!='ord'||levels(o.x1).join()==levels(o.x2).join());
+  return{lead:sig(p)?`${o.x1}에서 ${o.x2}로 값이 유의하게 ${Wp>Wm?'높아졌습니다':'낮아졌습니다'} (${pt(p)})`:`${jj(o.x1,'과','와')} ${o.x2} 사이에 유의한 변화가 없습니다 (${pt(p)})`,
+    figs:[{k:'증가한 행',v:up},{k:'감소한 행',v:dn},{k:'변화 없음',v:ti},{k:'z',v:f(z)},{k:'p-값',v:fp(p)},{k:'효과크기 r',v:f(er)}],
+    views:[V_('sign','증가·감소 막대',()=>bars([{l:'증가',v:up,p:up/d.length*100},{l:'감소',v:dn,p:dn/d.length*100},{l:'변화 없음',v:ti,p:ti/d.length*100}],'violet')),V_('slope','전후 선 그림',()=>slope(x,y,o.x1,o.x2,col(o.x1).type=='ord'&&levels(o.x1).join()==levels(o.x2).join()?levels(o.x1):null)),V_('diff','차이 분포',()=>{const m=new Map();d.forEach(v=>m.set(v,(m.get(v)||0)+1));if(m.size>25)return `<div class=hg>${hist(d,`차이 (${o.x2} − ${o.x1})`)}</div>`;return bars([...m].sort((a,b)=>a[0]-b[0]).map(([v,c])=>({l:(v>0?'+':'')+f(v,v%1?2:0),v:c,p:c/d.length*100})),'violet')+`<p class=mut>${o.x2} − ${o.x1}의 값별 행 수입니다${col(o.x1).type=='ord'?' (단계 차이)':''}.</p>`})],
+    text:[`Wilcoxon 부호순위 검정 결과 W+ = ${f(Wp,1)}, W− = ${f(Wm,1)}, z = ${f(z)}, ${pt(p)}, r = ${f(er)} (${rLab(er)})입니다.`],
+    notes:[!ok&&'두 변수의 척도가 달라 보입니다. 같은 척도로 잰 두 값을 비교해야 결과가 의미 있습니다.','차이가 0인 행은 제외했고, 동점 보정을 한 정규근사 p 값입니다.'].filter(Boolean),
+    tables:[{name:'변수별 요약',head:['변수','N','중앙값'],fmt:['t',0,col(o.x1).type=='ord'?'t':2],rows:[[o.x1,x.length,medLab(o.x1,x)],[o.x2,y.length,medLab(o.x2,y)]]},
+      {name:'Wilcoxon 부호순위 검정',head:['W+','W−','z','p','효과크기 r','증가','감소','변화 없음'],fmt:[1,1,3,'p',3,0,0,0],rows:[[Wp,Wm,z,p,er,up,dn,ti]]}]}}
+function gof(o){
+  const L=levels(o.v),vals=cats(o.v).filter(v=>v!=null),N=vals.length,k=L.length;if(k<2)throw E('범주가 2개 이상이어야 합니다.');if(k>50)throw E('범주가 너무 많습니다.');
+  const O=L.map(l=>vals.filter(v=>v==l).length),Ex=N/k,x2=sum(O.map(v=>(v-Ex)**2/Ex)),df=k-1,p=pX(x2,df),mx=O.indexOf(Math.max(...O));
+  return{lead:sig(p)?`${o.v}의 범주 비율이 고르지 않습니다. '${L[mx]}'이(가) ${f(O[mx]/N*100,1)}%로 가장 많습니다 (${pt(p)})`:`${o.v}의 범주 비율은 고르다고 볼 수 있습니다 (${pt(p)})`,
+    figs:[{k:'χ²',v:f(x2)},{k:'자유도',v:df},{k:'p-값',v:fp(p)},{k:'범주 수',v:k},{k:'N',v:N}],
+    views:[V_('bar','막대',()=>bars(L.map((l,i)=>({l,v:O[i],p:O[i]/N*100})),'green')),V_('exp','관측 vs 기대',()=>grouped(L,['관측빈도','기대빈도'],L.map((_,i)=>[O[i],Ex]),0)),V_('pie','원그래프',()=>donut(L.map((l,i)=>({l,v:O[i]}))),1),V_('resid','표준화 잔차',()=>divBars(L.map((l,i)=>({l,v:(O[i]-Ex)/Math.sqrt(Ex)})))+'<p class=mut>(관측 − 기대) ÷ √기대. 파란색은 기대보다 많은 범주, 빨간색은 적은 범주이며 절댓값 2 이상이면 눈에 띄게 다릅니다.</p>')],
+    text:[`모든 범주가 같은 비율(각 ${f(100/k,1)}%, 기대빈도 ${f(Ex,1)})이라는 가설을 검정했습니다. χ²(${df}) = ${f(x2)}, ${pt(p)}.`],
+    notes:[Ex<5&&'기대빈도가 5보다 작아 결과가 부정확할 수 있습니다.'].filter(Boolean),
+    tables:[{name:'적합도 검정',head:['범주','관측빈도','기대빈도','잔차','표준화 잔차'],fmt:['t',0,2,2,2],rows:L.map((l,i)=>[l,O[i],Ex,O[i]-Ex,(O[i]-Ex)/Math.sqrt(Ex)])},
+      {name:'검정 통계량',head:['χ²','자유도','p'],fmt:[3,0,'p'],rows:[[x2,df,p]]}]}}
+function cloud(items){
+  const W=sW(640),H=sH(360),mx=Math.max(...items.map(i=>i.c)),mn=Math.min(...items.map(i=>i.c)),placed=[],out=[];
+  let ctx=null;try{ctx=document.createElement('canvas').getContext('2d')}catch{}
+  items.forEach((it,k)=>{const fs=Math.round(14+34*Math.sqrt((it.c-mn)/((mx-mn)||1))),fw=fs>30?800:600;let w;
+    if(ctx){ctx.font=`${fw} ${fs}px Figtree,"Noto Sans KR",sans-serif`;w=ctx.measureText(it.w).width}else w=[...it.w].reduce((a,ch)=>a+(/[\u3131-\uD7A3]/.test(ch)?1:.62),0)*fs;
+    const h=fs*1.08;
+    for(let t=0;t<3000;t++){const a=t*.3,r=1.6*a,x=W/2+r*Math.cos(a)*1.6-w/2,y=H/2+r*Math.sin(a)-h/2;
+      if(x<2||y<2||x+w>W-2||y+h>H-2)continue;
+      if(placed.some(p=>x<p.x+p.w+4&&x+w+4>p.x&&y<p.y+p.h&&y+h>p.y))continue;
+      placed.push({x,y,w,h});out.push(`<text x="${(x+w/2).toFixed(1)}" y="${(y+h*.8).toFixed(1)}" text-anchor="middle" style="font-size:${fs}px;font-weight:${fw};fill:${PAL[k%5]}"><title>${esc(it.w)} ${it.c}회</title>${esc(it.w)}</text>`);break}});
+  return `<svg class="svg wc" viewBox="0 0 ${W} ${H}" role=img aria-label="워드클라우드: ${esc(items.slice(0,5).map(i=>i.w).join(', '))}">${out.join('')}</svg>`}
+function wcount(docs){const c=new Map(),d=new Map();for(const t of docs){const w=toks(t);w.forEach(x=>c.set(x,(c.get(x)||0)+1));new Set(w).forEach(x=>d.set(x,(d.get(x)||0)+1))}return{c,d}}
+function words(o){
+  const docs=cats(o.v).filter(v=>v!=null);if(!docs.length)throw E('응답이 없습니다.');
+  const{c,d}=wcount(docs),n=docs.length,top=[...c].sort((a,b)=>b[1]-a[1]||(d.get(b[0])-d.get(a[0]))),al=docs.reduce((a,v)=>a+v.length,0)/n;
+  if(!top.length)throw E('셀 수 있는 단어가 없습니다.');
+  return{lead:`${o.v}에서 가장 자주 나온 단어는 '${top[0][0]}'입니다 (${top[0][1]}회, 응답의 ${f(d.get(top[0][0])/n*100,1)}%)`,
+    figs:[{k:'응답 수',v:n},{k:'평균 글자 수',v:f(al,0)},{k:'서로 다른 단어',v:c.size},{k:'결측',v:D.n-n}],
+    views:[V_('cloud','워드클라우드',()=>cloud(top.slice(0,60).map(([w,k])=>({w,c:k})))+`<p class=mut>글자가 클수록 자주 나온 단어입니다 (상위 60개).</p>`,1),V_('bar','막대',()=>bars(top.slice(0,20).map(([w,k])=>({l:w,v:k,p:d.get(w)/n*100})),'teal')+'<p class=mut>상위 20개 단어입니다. 막대 오른쪽은 빈도와, 그 단어가 나온 응답의 비율입니다.</p>'),V_('pareto','파레토',()=>pareto(top.slice(0,30).map(([w,k])=>({l:w,v:k})),'teal'))],
+    notes:['단어는 공백과 문장부호로 나누고 흔한 조사를 떼어 냈습니다. 형태소 분석은 하지 않았습니다.'],
+    tables:[{name:'단어 빈도 (상위 100개)',head:['단어','빈도','나온 응답 수','응답 비율 %'],fmt:['t',0,0,1],rows:top.slice(0,100).map(([w,k])=>[w,k,d.get(w),d.get(w)/n*100])}]}}
+function wordgrp(o){
+  if(o.v==o.g)throw E('텍스트 변수와 집단 변수를 다르게 고르세요.');
+  const T=cats(o.v),Gv=cats(o.g),L=levels(o.g),by=new Map(L.map(l=>[l,[]]));T.forEach((t,i)=>{if(t!=null&&Gv[i]!=null)by.get(Gv[i])?.push(t)});
+  const ks=L.filter(l=>by.get(l).length);if(ks.length<2)throw E('응답이 있는 집단이 2개 이상 필요합니다.');if(ks.length>20)throw E('집단이 너무 많습니다.');
+  const W=new Map(ks.map(k=>[k,wcount(by.get(k))])),rows=[],ch=[],lead=[],tops=[];
+  for(const k of ks){const{c,d}=W.get(k),n=by.get(k).length,on=sum(ks.filter(x=>x!=k).map(x=>by.get(x).length));
+    const lift=w=>((d.get(w)||0)/n)/((sum(ks.filter(x=>x!=k).map(x=>W.get(x).d.get(w)||0))+.5)/(on+1));
+    const all_=[...c].sort((a,b)=>b[1]-a[1]),top=all_.slice(0,8);tops.push([k,all_.slice(0,30),n,d]);
+    top.forEach(([w,cnt],i)=>rows.push([k,i+1,w,cnt,d.get(w)/n*100,lift(w)]));
+    const dist=[...d].filter(([w,dd])=>dd>=2).map(([w])=>[w,lift(w)]).sort((a,b)=>b[1]-a[1])[0];if(dist)lead.push(`${k} '${dist[0]}'`);
+    ch.push(`<div class=mr style="align-items:start"><span>${esc(k)}</span><div class=wl>${top.map(([w,cnt])=>{const l=lift(w);return `<span>${l>=2?`<b>${esc(w)}</b>`:esc(w)} ${cnt}</span>`}).join('')}</div><em>n=${n}</em></div>`)}
+  return{lead:lead.length?'집단별 특징 단어: '+lead.join(', '):'집단별 주요 단어',
+    figs:[{k:'집단 수',v:ks.length},{k:'응답 수',v:sum(ks.map(k=>by.get(k).length))}],
+    views:[V_('list','단어 목록',()=>`<div class=ch style="--c:var(--teal)">${ch.join('')}<p class=mut>굵은 단어는 다른 집단보다 2배 이상 많은 응답에 나온 특징 단어입니다.</p></div>`,1),V_('cloud','집단별 워드클라우드',()=>`<div class="hg w">${tops.map(([k,t])=>`<div><h4>${esc(k)}</h4>${t.length?cloud(t.map(([w,c])=>({w,c}))):''}</div>`).join('')}</div>`,1),V_('bar','집단별 막대',()=>`<div class="hg w">${tops.map(([k,t,n,d])=>`<div><h4>${esc(k)} (n=${n})</h4>${t.length?bars(t.slice(0,8).map(([w,c])=>({l:w,v:c,p:d.get(w)/n*100})),'teal'):''}</div>`).join('')}</div>`)],
+    notes:['배수는 (집단 안에서 그 단어가 나온 응답 비율) ÷ (다른 집단에서의 비율)이며, 0으로 나누지 않도록 작은 값을 더했습니다.'],
+    tables:[{name:'집단별 상위 단어',head:['집단','순위','단어','빈도','집단 내 응답 %','다른 집단 대비 배수'],fmt:['t',0,'t',0,1,2],rows}]}}
+
+/* ---------- 자세한 계산 방법과 파이썬 코드 ---------- */
+const PJ=v=>JSON.stringify(v);
+const COMMON=`<p><b>공통 규칙.</b> 빈 칸과 NA, N/A, NaN, null, none, -, . 은 결측으로 봅니다. 수치형 값은 쉼표를 지운 뒤 숫자로 바꾸고, 숫자가 아니면 결측으로 봅니다. 결측은 분석에 쓰는 변수에서만 뺍니다. 모든 p 값은 양측검정이며 유의수준은 0.05입니다. 화면의 숫자는 반올림한 값입니다.</p>`;
+const ORDTXT=`<p><b>서열형 변수의 순위점수.</b> 단계 순서대로 가장 낮은 단계를 1, 그다음을 2 … 로 바꿉니다. 수치형 변수는 값 그대로 씁니다.</p><p><b>순위 매기기.</b> 값을 작은 것부터 1, 2, 3 … 순위를 매기고, 같은 값(동점)에는 그 순위들의 평균을 줍니다. 예: 3, 5, 5, 8 의 순위는 1, 2.5, 2.5, 4. 동점 묶음마다 크기 t를 세어 T = Σ(t³ − t)를 구해 둡니다.</p>`;
+const DETAIL={
+ desc:`<ol><li>변수마다 결측을 뺀 값 x₁ … xₙ 을 씁니다. 결측 수 = 전체 행 수 − n.</li>
+<li>평균 x̄ = Σxᵢ ÷ n</li>
+<li>표준편차 s = √[ Σ(xᵢ − x̄)² ÷ (n − 1) ]</li>
+<li>사분위수: 값을 오름차순 x₍₀₎ ≤ … ≤ x₍ₙ₋₁₎ 로 놓고, p(0.25, 0.5, 0.75)마다 h = (n − 1)·p, k = ⌊h⌋ 일 때 Q = x₍ₖ₎ + (h − k)·(x₍ₖ₊₁₎ − x₍ₖ₎). 엑셀 QUARTILE.INC와 같습니다. 중앙값은 p = 0.5.</li>
+<li>중심적률 mⱼ = Σ(xᵢ − x̄)ʲ ÷ n, g₁ = m₃ ÷ m₂^1.5, g₂ = m₄ ÷ m₂² − 3</li>
+<li>왜도 = g₁ · √(n(n − 1)) ÷ (n − 2) &nbsp;(엑셀 SKEW와 같음)</li>
+<li>첨도 = [(n + 1)·g₂ + 6]·(n − 1) ÷ [(n − 2)(n − 3)] &nbsp;(엑셀 KURT와 같음)</li>
+<li>변동계수 = s ÷ |x̄| × 100 (%). 제목의 "변동이 가장 큰 변수"는 이 값이 가장 큰 변수입니다.</li></ol>`,
+ norm:`<ol><li>결측을 뺀 n개 값으로 중심적률 mⱼ = Σ(xᵢ − x̄)ʲ ÷ n 을 구합니다.</li>
+<li>왜도 g₁ = m₃ ÷ m₂^1.5, 첨도 g₂ = m₄ ÷ m₂² − 3 (보정하지 않은 표본 적률 값)</li>
+<li>JB = n ÷ 6 × ( g₁² + g₂² ÷ 4 )</li>
+<li>p = 자유도 2인 카이제곱분포에서 JB보다 클 확률 = e^(−JB/2)</li>
+<li>p &lt; 0.05 이면 "정규분포 아님"으로 판정합니다.</li>
+<li>히스토그램 구간 수는 ⌈log₂n + 1⌉ (5~20 사이로 제한), 곡선은 같은 평균·표준편차의 정규분포에 n × 구간폭을 곱한 값입니다.</li></ol>`,
+ corr:`<ol><li>두 변수씩 짝을 지어, 둘 다 값이 있는 행만 씁니다(쌍별 제외). 행 수 n.</li>
+<li>r = Σ(xᵢ − x̄)(yᵢ − ȳ) ÷ √[ Σ(xᵢ − x̄)² · Σ(yᵢ − ȳ)² ]</li>
+<li>t = r · √[ (n − 2) ÷ (1 − r²) ]</li>
+<li>p = 2 × (자유도 n − 2 인 t분포에서 |t|보다 클 확률)</li>
+<li>강도: |r| &lt; 0.1 거의 없음, &lt; 0.3 약함, &lt; 0.5 중간, 그 이상 강함.</li></ol>`,
+ reg:`<ol><li>종속변수와 모든 독립변수에 값이 있는 행만 씁니다(목록별 제외). 행 수 n, 계수 수 p = 독립변수 수 + 1.</li>
+<li>설계행렬 X: 첫 열은 모두 1(상수항), 나머지 열은 독립변수. y는 종속변수 열.</li>
+<li>계수 B = (XᵀX)⁻¹ Xᵀy</li>
+<li>예측값 ŷ = XB, 잔차 e = y − ŷ, SSE = Σeᵢ², SST = Σ(yᵢ − ȳ)²</li>
+<li>R² = 1 − SSE ÷ SST, 수정된 R² = 1 − (1 − R²)(n − 1) ÷ (n − p), R = √R²</li>
+<li>오차분산 s² = SSE ÷ (n − p), 추정 표준오차 = s</li>
+<li>F = [(SST − SSE) ÷ (p − 1)] ÷ s², 모형 p = 자유도 (p − 1, n − p) 인 F분포에서 F보다 클 확률</li>
+<li>계수 표준오차 SEⱼ = √( s² × [(XᵀX)⁻¹]ⱼⱼ ), t = Bⱼ ÷ SEⱼ, p = 2 × (자유도 n − p 인 t분포의 꼬리확률)</li>
+<li>95% 신뢰구간 = Bⱼ ± t₀.₉₇₅(n − p) × SEⱼ</li>
+<li>표준화 계수 βⱼ = Bⱼ × (xⱼ의 표준편차) ÷ (y의 표준편차)</li></ol>`,
+ ttest:`<ol><li>검정 변수와 집단 변수 모두 값이 있는 행에서, 고른 두 집단의 값 x(집단 1, n₁개), y(집단 2, n₂개)를 씁니다.</li>
+<li>집단별 평균 x̄, 분산 s² (n − 1로 나눔), 표준오차 SE = s ÷ √n, 95% CI = x̄ ± t₀.₉₇₅(n − 1) × SE</li>
+<li>Student: 통합분산 sₚ² = [(n₁ − 1)s₁² + (n₂ − 1)s₂²] ÷ (n₁ + n₂ − 2), t = (x̄₁ − x̄₂) ÷ √[sₚ²(1/n₁ + 1/n₂)], 자유도 n₁ + n₂ − 2</li>
+<li>Welch: t = (x̄₁ − x̄₂) ÷ √(s₁²/n₁ + s₂²/n₂), 자유도 = (s₁²/n₁ + s₂²/n₂)² ÷ [ (s₁²/n₁)²/(n₁ − 1) + (s₂²/n₂)²/(n₂ − 1) ]</li>
+<li>p = 2 × (해당 자유도 t분포에서 |t|보다 클 확률), 차이의 95% CI = (x̄₁ − x̄₂) ± t₀.₉₇₅(자유도) × 분모</li>
+<li>Cohen의 d = (x̄₁ − x̄₂) ÷ sₚ</li>
+<li>Levene 검정(중앙값 기준): 각 값을 zᵢ = |xᵢ − 그 집단의 중앙값| 으로 바꾼 뒤, z로 일원분산분석 F를 구합니다(계산은 일원분산분석 설명 참고).</li>
+<li>Levene p ≥ 0.05 이면 Student, 아니면 Welch 결과로 제목과 핵심 수치를 씁니다.</li></ol>`,
+ paired:`<ol><li>두 변수 모두 값이 있는 행만 씁니다. 행 수 n.</li>
+<li>차이 dᵢ = (둘째 측정) − (첫째 측정)</li>
+<li>평균 차이 d̄ = Σdᵢ ÷ n, 차이 표준편차 s_d = √[Σ(dᵢ − d̄)² ÷ (n − 1)], 표준오차 = s_d ÷ √n</li>
+<li>t = d̄ ÷ (s_d ÷ √n), 자유도 n − 1, p = 2 × (t분포 꼬리확률)</li>
+<li>95% CI = d̄ ± t₀.₉₇₅(n − 1) × s_d ÷ √n</li>
+<li>효과크기 dz = d̄ ÷ s_d, 두 변수 상관 r은 Pearson r (상관분석 설명 참고)</li></ol>`,
+ anova:`<ol><li>종속변수와 집단 변수 모두 값이 있는 행을 집단별로 나눕니다. 집단 수 k, 전체 N, 집단 j의 크기 nⱼ, 평균 x̄ⱼ, 전체 평균 x̄.</li>
+<li>집단 간 제곱합 SSB = Σ nⱼ(x̄ⱼ − x̄)², 집단 내 제곱합 SSW = Σⱼ Σᵢ (xᵢⱼ − x̄ⱼ)²</li>
+<li>자유도 df₁ = k − 1, df₂ = N − k, 평균제곱 MSB = SSB ÷ df₁, MSW = SSW ÷ df₂</li>
+<li>F = MSB ÷ MSW, p = 자유도 (df₁, df₂) 인 F분포에서 F보다 클 확률</li>
+<li>η² = SSB ÷ (SSB + SSW)</li>
+<li>집단별 95% CI = x̄ⱼ ± t₀.₉₇₅(df₂) × √(MSW ÷ nⱼ)</li>
+<li>Bonferroni 사후검정: 두 집단 i, j마다 t = (x̄ᵢ − x̄ⱼ) ÷ √[MSW(1/nᵢ + 1/nⱼ)], p = 2 × (자유도 df₂ t분포 꼬리확률), 보정 p = min(1, p × 쌍의 수), 쌍의 수 = k(k − 1) ÷ 2</li>
+<li>Levene 검정은 각 값을 |값 − 집단 중앙값| 으로 바꿔 같은 F 검정을 합니다.</li></ol>`,
+ freq:`<ol><li>값마다 나온 횟수(빈도)를 셉니다. 서열형은 단계 순서, 그 밖에는 이름 순서로 나열합니다.</li>
+<li>전체 % = 빈도 ÷ 전체 행 수 × 100, 유효 % = 빈도 ÷ (결측이 아닌 행 수) × 100</li>
+<li>누적 % = 위에서부터 유효 %를 차례로 더한 값</li>
+<li>최빈값은 빈도가 가장 큰 값입니다.</li></ol>`,
+ gof:`<ol><li>결측을 뺀 N개 응답에서 범주 k개의 관측빈도 Oᵢ를 셉니다.</li>
+<li>모든 범주가 같은 비율이라면 기대빈도 E = N ÷ k</li>
+<li>χ² = Σ(Oᵢ − E)² ÷ E, 자유도 k − 1, p = 카이제곱분포에서 χ²보다 클 확률</li>
+<li>잔차 = Oᵢ − E, 표준화 잔차 = (Oᵢ − E) ÷ √E</li></ol>`,
+ chi:`<ol><li>두 변수 모두 값이 있는 N개 행으로 교차표(관측빈도 Oᵢⱼ)를 만듭니다. 행 합 Rᵢ, 열 합 Cⱼ.</li>
+<li>기대빈도 Eᵢⱼ = Rᵢ × Cⱼ ÷ N</li>
+<li>χ² = Σ(Oᵢⱼ − Eᵢⱼ)² ÷ Eᵢⱼ (연속성 보정 없음), 자유도 (행 수 − 1)(열 수 − 1), p = 카이제곱분포 꼬리확률</li>
+<li>Cramér의 V = √[ χ² ÷ (N × min(행 수 − 1, 열 수 − 1)) ]</li>
+<li>행 백분율 = Oᵢⱼ ÷ Rᵢ × 100. 기대빈도가 5 미만인 칸 수도 셉니다.</li></ol>`,
+ ordsum:ORDTXT+`<ol><li>결측을 뺀 순위점수 n개를 오름차순으로 놓습니다.</li>
+<li>중앙값·Q1·Q3: 기술통계와 같은 사분위수 공식으로 순위점수의 25·50·75% 값을 구한 뒤, 반올림(0.5는 올림)한 점수의 단계 이름을 씁니다.</li>
+<li>최빈값: 빈도가 가장 큰 단계(같으면 낮은 단계)</li>
+<li>평균 순위점수 = 순위점수의 평균, 단계별 % = 단계 빈도 ÷ n × 100</li></ol>`,
+ mwu:ORDTXT+`<ol><li>두 집단의 값 n₁개, n₂개를 합쳐(N = n₁ + n₂) 순위를 매기고, 집단 1의 순위합 R₁, 집단 2의 순위합 R₂를 구합니다.</li>
+<li>U = R₁ − n₁(n₁ + 1) ÷ 2</li>
+<li>μ = n₁n₂ ÷ 2, σ = √{ n₁n₂ ÷ 12 × [ (N + 1) − T ÷ (N(N − 1)) ] }</li>
+<li>z = (U − μ − 0.5 × sign(U − μ)) ÷ σ &nbsp;(0.5는 연속성 보정)</li>
+<li>p = 2 × (표준정규분포에서 |z|보다 클 확률)</li>
+<li>효과크기 r = |z| ÷ √N, 평균 순위 = 순위합 ÷ 집단 크기</li></ol>`,
+ kw:ORDTXT+`<ol><li>모든 집단의 값을 합쳐(N개) 순위를 매기고, 집단 j의 크기 nⱼ, 순위합 Rⱼ를 구합니다. 집단 수 k.</li>
+<li>H₀ = 12 ÷ (N(N + 1)) × Σ(Rⱼ² ÷ nⱼ) − 3(N + 1)</li>
+<li>동점 보정: H = H₀ ÷ [1 − T ÷ (N³ − N)]</li>
+<li>p = 자유도 k − 1 인 카이제곱분포에서 H보다 클 확률</li>
+<li>효과크기 ε² = H ÷ [(N² − 1) ÷ (N + 1)]</li>
+<li>Dunn 사후검정: S² = N(N + 1) ÷ 12 − T ÷ (12(N − 1)), 두 집단 i, j마다 z = (Rᵢ/nᵢ − Rⱼ/nⱼ) ÷ √[S²(1/nᵢ + 1/nⱼ)], p = 2 × 정규분포 꼬리확률, 보정 p = min(1, p × k(k − 1)/2)</li></ol>`,
+ spear:ORDTXT+`<ol><li>두 변수씩 짝을 지어 둘 다 값이 있는 행만 씁니다(행 수 n).</li>
+<li>각 변수를 따로 순위로 바꿉니다(동점은 평균 순위).</li>
+<li>ρ = 두 순위 열의 Pearson 상관계수 (상관분석과 같은 공식)</li>
+<li>t = ρ √[(n − 2) ÷ (1 − ρ²)], p = 2 × (자유도 n − 2 t분포 꼬리확률)</li></ol>`,
+ wilcox:ORDTXT+`<ol><li>두 변수 모두 값이 있는 행에서 차이 dᵢ = 둘째 − 첫째 를 구합니다. d가 0인 행은 "변화 없음"으로 세고 뺍니다. 남은 행 수 n.</li>
+<li>|dᵢ|에 순위를 매깁니다(동점은 평균 순위, T도 |d| 기준).</li>
+<li>W⁺ = d &gt; 0 인 행의 순위합, W⁻ = n(n + 1) ÷ 2 − W⁺</li>
+<li>μ = n(n + 1) ÷ 4, σ = √[ n(n + 1)(2n + 1) ÷ 24 − T ÷ 48 ]</li>
+<li>z = (W⁺ − μ) ÷ σ (연속성 보정 없음), p = 2 × 정규분포 꼬리확률, 효과크기 r = |z| ÷ √n</li></ol>`,
+ words:`<ol><li>결측이 아닌 응답(n개)마다 소문자로 바꾼 뒤, 글자·숫자가 이어진 덩어리를 단어로 자릅니다(공백과 문장부호에서 나눔).</li>
+<li>단어 끝이 다음 조사 중 하나이고 조사를 떼도 2글자 이상 남으면, 목록에서 처음 맞는 조사 하나를 뗍니다: ${JOSA.join(', ')}</li>
+<li>2글자 미만인 단어와 불용어(${[...STOP].join(', ')})는 뺍니다.</li>
+<li>빈도 = 전체 등장 횟수, 나온 응답 수 = 그 단어가 한 번이라도 나온 응답 수, 응답 비율 = 나온 응답 수 ÷ n × 100</li>
+<li>빈도가 큰 순, 같으면 나온 응답 수가 큰 순, 그래도 같으면 처음 나온 순서로 정렬합니다.</li></ol>`,
+ kmeans:`<ol><li>고른 변수 모두 값이 있는 행만 씁니다(n개, 변수 d개).</li>
+<li>정규화: z점수는 z = (x − 평균) ÷ 표준편차(n − 1로 나눔), 최소최대는 (x − 최솟값) ÷ (최댓값 − 최솟값). 표준편차나 범위가 0이면 0으로 둡니다.</li>
+<li>거리는 제곱 유클리드 거리 ‖a − b‖² = Σⱼ(aⱼ − bⱼ)² 입니다.</li>
+<li>초기 중심(무작위 없음): 전체 평균에 가장 가까운 행을 첫 중심으로 하고, 이어서 이미 고른 중심들까지의 최소거리가 가장 먼 행을 다음 중심으로 고르기를 k개가 될 때까지 합니다(같으면 앞쪽 행).</li>
+<li>배정: 각 행을 거리가 가장 가까운 중심(같으면 번호가 작은 군집)에 배정합니다.</li>
+<li>갱신: 군집마다 배정된 행의 평균으로 중심을 바꿉니다. 배정이 하나도 바뀌지 않을 때까지(최대 300번) 배정과 갱신을 되풀이합니다.</li>
+<li>전체 제곱합 TSS = Σ‖zᵢ − z̄‖², 군집 내 제곱합 WSS = Σ‖zᵢ − 소속 중심‖², 군집 간 BSS = TSS − WSS, 설명 비율 = BSS ÷ TSS</li>
+<li>실루엣(행 2,000개 이하): 행 i마다 a = 같은 군집 다른 행까지 평균 거리(√ 거리), b = 다른 군집들 중 평균 거리가 가장 작은 값, sᵢ = (b − a) ÷ max(a, b). 혼자인 군집의 행은 0. 평균 실루엣 = Σsᵢ ÷ n</li>
+<li>엘보: k = 1 … 8에 대해 같은 방법으로 WSS를 구합니다. 그림의 가로·세로축은 주성분 1·2 점수입니다(주성분분석 참고).</li></ol>`,
+ pca:`<ol><li>고른 변수 모두 값이 있는 행만 쓰고, 고른 방식으로 정규화합니다(k-평균 설명 참고).</li>
+<li>각 열에서 평균을 빼고(중심화) 공분산행렬 S = ZᵀZ ÷ (n − 1)을 만듭니다. z점수 표준화를 했다면 S는 상관행렬입니다.</li>
+<li>S의 고유값 λ와 고유벡터 e를 구해 고유값이 큰 순서로 놓습니다(Jacobi 방법). 각 고유벡터는 절댓값이 가장 큰 계수가 양수가 되도록 부호를 맞춥니다.</li>
+<li>설명 % = λₖ ÷ Σλ × 100, 누적 %는 차례로 더한 값</li>
+<li>남길 성분 수 m: z점수일 때 λ ≥ 1인 성분 수, 그 밖에는 누적 80%에 처음 이르는 성분 수. 최소 2, 최대 5, 변수 수 이하.</li>
+<li>적재량 = eⱼₖ × √λₖ (z점수일 때 변수와 성분의 상관계수와 같음)</li>
+<li>성분 점수 = 중심화한 값 × 고유벡터, 즉 행 i의 성분 k 점수 = Σⱼ zᵢⱼ eⱼₖ</li></ol>`,
+ wordgrp:`<ol><li>텍스트와 집단 모두 값이 있는 응답을 집단별로 나누고, 단어 빈도분석과 같은 규칙으로 단어를 셉니다.</li>
+<li>집단 g의 응답 수 n_g, 단어 w가 나온 응답 수 d_g(w), 다른 집단 전체의 응답 수 n_o, 거기서 w가 나온 응답 수 d_o(w).</li>
+<li>배수 = [d_g(w) ÷ n_g] ÷ [(d_o(w) + 0.5) ÷ (n_o + 1)]</li>
+<li>표에는 집단마다 빈도가 큰 단어 8개를 싣습니다(같으면 처음 나온 순서).</li>
+<li>제목의 특징 단어: 집단 안에서 2개 이상 응답에 나온 단어 중 배수가 가장 큰 단어</li></ol>`};
+
+function pyHead(a,cols){
+  const L={},O=[];for(const c of new Set(cols.filter(Boolean))){const t=col(c).type;if(t=='ord'||t=='cat'){L[c]=levels(c);if(t=='ord')O.push(c)}}
+  return `# dStat · ${a.name} 재현 코드
+# 준비: pip install pandas numpy scipy
+# dStat의 "분석용 데이터 저장" 버튼으로 받은 dstat_data.csv 를 이 파일과 같은 폴더에 두고 실행하세요.
+import re
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+pd.set_option('display.width', 200)
+pd.set_option('display.max_columns', 50)
+
+df = pd.read_csv('dstat_data.csv', dtype=str, keep_default_na=False, encoding='utf-8-sig')
+df = df.apply(lambda s: s.str.strip())
+MISS = r'(?i)(|na|n/a|nan|null|none|-|\\.|#n/a)'
+df = df.mask(df.apply(lambda s: s.str.fullmatch(MISS)))  # 결측 표시를 NaN 으로
+
+
+def num(c):
+    """수치형: 쉼표를 지우고 숫자로 바꿉니다. 숫자가 아니면 결측(NaN)."""
+    return pd.to_numeric(df[c].str.replace(',', '', regex=False), errors='coerce')
+
+
+# 범주형·서열형 변수의 단계 순서 (dStat에서 정한 순서)
+LEVELS = ${PJ(L)}
+ORD = ${PJ(O)}  # 서열형 변수
+
+
+def score(c):
+    """서열형은 가장 낮은 단계를 1로 하는 순위점수, 수치형은 숫자 그대로."""
+    if c in ORD:
+        return df[c].map({v: i + 1 for i, v in enumerate(LEVELS[c])})
+    return num(c)
+
+
+def present(c, values):
+    """단계 순서를 지키면서 실제로 나온 값만 남깁니다."""
+    return [v for v in LEVELS[c] if v in set(values)]
+
+`}
+const PYTOK=()=>`STOP = set(${PJ([...STOP])})
+JOSA = ${PJ(JOSA)}
+
+
+def toks(t):
+    """소문자로 바꿔 글자·숫자 덩어리로 자르고, 끝의 조사 하나를 떼고, 짧은 단어·불용어를 뺍니다."""
+    out = []
+    for w in re.findall(r'[^\\W_]+', str(t).lower()):
+        for j in JOSA:
+            if len(w) >= len(j) + 2 and w.endswith(j):
+                w = w[:-len(j)]
+                break
+        if len(w) >= 2 and w not in STOP:
+            out.append(w)
+    return out
+
+
+def count_words(docs):
+    cnt, dc = {}, {}
+    for t in docs:
+        w = toks(t)
+        for x in w:
+            cnt[x] = cnt.get(x, 0) + 1
+        for x in dict.fromkeys(w):
+            dc[x] = dc.get(x, 0) + 1
+    return cnt, dc
+`;
+const PY={
+ desc:o=>`VARS = ${PJ(o.vars)}
+rows = []
+for c in VARS:
+    x = num(c).dropna()
+    n = len(x)
+    rows.append({'변수': c, 'N': n, '결측': len(df) - n, '평균': x.mean(), '표준편차': x.std(ddof=1),
+                 '최솟값': x.min(), 'Q1': x.quantile(.25), '중앙값': x.median(), 'Q3': x.quantile(.75),
+                 '최댓값': x.max(), '왜도': stats.skew(x, bias=False), '첨도': stats.kurtosis(x, bias=False),
+                 '변동계수%': x.std(ddof=1) / abs(x.mean()) * 100})
+print(pd.DataFrame(rows).round(3).to_string(index=False))
+`,
+ norm:o=>`VARS = ${PJ(o.vars)}
+for c in VARS:
+    x = num(c).dropna().to_numpy()
+    n = len(x)
+    m = x.mean()
+    m2, m3, m4 = ((x - m) ** 2).mean(), ((x - m) ** 3).mean(), ((x - m) ** 4).mean()
+    g1 = m3 / m2 ** 1.5        # 왜도
+    g2 = m4 / m2 ** 2 - 3      # 초과첨도
+    jb = n / 6 * (g1 ** 2 + g2 ** 2 / 4)
+    p = stats.chi2.sf(jb, 2)
+    print(c, '| N', n, '| 평균', round(m, 3), '| SD', round(x.std(ddof=1), 3), '| 왜도', round(g1, 3),
+          '| 첨도', round(g2, 3), '| JB', round(jb, 3), '| p', round(p, 4), '| 판정', '정규분포 아님' if p < .05 else '정규성 가정 가능')
+    # 확인용: stats.jarque_bera(x) 도 같은 JB와 p를 줍니다.
+`,
+ corr:(o,sp)=>`from itertools import combinations
+
+VARS = ${PJ(o.vars)}
+rows = []
+for a, b in combinations(VARS, 2):
+    d = pd.concat([${sp?'score(a), score(b)':'num(a), num(b)'}], axis=1).dropna()  # 쌍별 제외
+    x, y = d.iloc[:, 0], d.iloc[:, 1]
+    n = len(d)
+    r = ${sp?'x.rank().corr(y.rank())   # 순위(동점은 평균 순위)의 Pearson 상관':'x.corr(y)'}
+    t = r * np.sqrt((n - 2) / (1 - r ** 2))
+    p = 2 * stats.t.sf(abs(t), n - 2)
+    rows.append({'변수 1': a, '변수 2': b, 'N': n, '${sp?'rho':'r'}': r, 'p': p})
+print(pd.DataFrame(rows).round(4).to_string(index=False))
+# 확인용: ${sp?'stats.spearmanr(x, y)':'stats.pearsonr(x, y)'} 도 같은 값을 줍니다.
+`,
+ reg:o=>{const xs=o.xs.filter(x=>x!=o.y);return `Y = ${PJ(o.y)}
+XS = ${PJ(xs)}
+d = pd.concat([num(Y)] + [num(c) for c in XS], axis=1, keys=[Y] + XS).dropna()  # 목록별 제외
+y = d[Y].to_numpy()
+X = np.column_stack([np.ones(len(d))] + [d[c].to_numpy() for c in XS])  # 첫 열 = 상수항
+n, p = X.shape
+XtX_inv = np.linalg.inv(X.T @ X)
+B = XtX_inv @ X.T @ y
+yhat = X @ B
+e = y - yhat
+sse, sst = (e ** 2).sum(), ((y - y.mean()) ** 2).sum()
+df2 = n - p
+s2 = sse / df2
+r2 = 1 - sse / sst
+adj = 1 - (1 - r2) * (n - 1) / df2
+F = ((sst - sse) / (p - 1)) / s2
+pF = stats.f.sf(F, p - 1, df2)
+se = np.sqrt(np.diag(XtX_inv) * s2)
+t = B / se
+pv = 2 * stats.t.sf(abs(t), df2)
+q = stats.t.ppf(.975, df2)
+beta = [np.nan] + [B[j + 1] * d[c].std(ddof=1) / d[Y].std(ddof=1) for j, c in enumerate(XS)]
+print('R', np.sqrt(r2), '| R²', r2, '| 수정된 R²', adj, '| 추정 표준오차', np.sqrt(s2))
+print('F', F, '| df1', p - 1, '| df2', df2, '| p', pF, '| N', n)
+print(pd.DataFrame({'항': ['(상수)'] + XS, 'B': B, '표준오차': se, 'β': beta, 't': t, 'p': pv,
+                    '95% CI 하한': B - q * se, '95% CI 상한': B + q * se}).round(4).to_string(index=False))
+`},
+ ttest:o=>`Y, G, A, B = ${PJ(o.y)}, ${PJ(o.g)}, ${PJ(o.a)}, ${PJ(o.b)}
+d = pd.DataFrame({'y': num(Y), 'g': df[G]}).dropna()
+x1 = d.loc[d.g == A, 'y']
+x2 = d.loc[d.g == B, 'y']
+for name, x in [(A, x1), (B, x2)]:
+    n, m, s = len(x), x.mean(), x.std(ddof=1)
+    se = s / np.sqrt(n)
+    q = stats.t.ppf(.975, n - 1)
+    print(name, '| N', n, '| 평균', m, '| SD', s, '| SE', se, '| 95% CI', m - q * se, m + q * se)
+n1, n2 = len(x1), len(x2)
+v1, v2 = x1.var(ddof=1), x2.var(ddof=1)
+diff = x1.mean() - x2.mean()
+sp2 = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2)
+ts = diff / np.sqrt(sp2 * (1 / n1 + 1 / n2)); dfs = n1 + n2 - 2
+sew = np.sqrt(v1 / n1 + v2 / n2); tw = diff / sew
+dfw = sew ** 4 / ((v1 / n1) ** 2 / (n1 - 1) + (v2 / n2) ** 2 / (n2 - 1))
+ps, pw = 2 * stats.t.sf(abs(ts), dfs), 2 * stats.t.sf(abs(tw), dfw)
+print('Student | t', ts, '| df', dfs, '| p', ps)
+print('Welch   | t', tw, '| df', dfw, '| p', pw)
+print("Cohen's d", diff / np.sqrt(sp2))
+lev = stats.levene(x1, x2, center='median')
+print('Levene F', lev.statistic, '| p', lev.pvalue, '| 기준:', 'Student' if lev.pvalue >= .05 else 'Welch')
+# 확인용: stats.ttest_ind(x1, x2, equal_var=True / False)
+`,
+ paired:o=>`X1, X2 = ${PJ(o.x1)}, ${PJ(o.x2)}
+d = pd.DataFrame({'x1': num(X1), 'x2': num(X2)}).dropna()
+diff = d.x2 - d.x1
+n = len(d)
+m, s = diff.mean(), diff.std(ddof=1)
+se = s / np.sqrt(n)
+t = m / se
+p = 2 * stats.t.sf(abs(t), n - 1)
+q = stats.t.ppf(.975, n - 1)
+print('N', n, '| 평균 차이', m, '| 차이 SD', s, '| SE', se, '| 95% CI', m - q * se, m + q * se)
+print('t', t, '| df', n - 1, '| p', p, '| dz', m / s, '| r', d.x1.corr(d.x2))
+# 확인용: stats.ttest_rel(d.x2, d.x1)
+`,
+ anova:o=>`Y, G = ${PJ(o.y)}, ${PJ(o.g)}
+d = pd.DataFrame({'y': num(Y), 'g': df[G]}).dropna()
+keys = present(G, d.g)
+gs = [d.loc[d.g == k, 'y'] for k in keys]
+N, k, gm = len(d), len(gs), d.y.mean()
+ssb = sum(len(x) * (x.mean() - gm) ** 2 for x in gs)
+ssw = sum(((x - x.mean()) ** 2).sum() for x in gs)
+df1, df2 = k - 1, N - k
+msb, msw = ssb / df1, ssw / df2
+F = msb / msw
+p = stats.f.sf(F, df1, df2)
+print('SSB', ssb, '| SSW', ssw, '| df', df1, df2, '| F', F, '| p', p, '| η²', ssb / (ssb + ssw))
+q = stats.t.ppf(.975, df2)
+for name, x in zip(keys, gs):
+    m, e = x.mean(), np.sqrt(msw / len(x))
+    print(name, '| N', len(x), '| 평균', m, '| SD', x.std(ddof=1), '| 95% CI', m - q * e, m + q * e)
+pairs = k * (k - 1) / 2
+for i in range(k):
+    for j in range(i + 1, k):
+        diff = gs[i].mean() - gs[j].mean()
+        se = np.sqrt(msw * (1 / len(gs[i]) + 1 / len(gs[j])))
+        t = diff / se
+        pr = 2 * stats.t.sf(abs(t), df2)
+        print(keys[i], '-', keys[j], '| 차이', diff, '| t', t, '| p', pr, '| Bonferroni p', min(1, pr * pairs))
+print('Levene', stats.levene(*gs, center='median'))
+# 확인용: stats.f_oneway(*gs)
+`,
+ freq:o=>`V = ${PJ(o.v)}
+s = df[V]
+N, valid = len(s), s.notna().sum()
+cnt = s.value_counts().reindex(present(V, s.dropna()))
+t = pd.DataFrame({'빈도': cnt, '전체 %': cnt / N * 100, '유효 %': cnt / valid * 100, '누적 %': cnt.cumsum() / valid * 100})
+print(t.round(1).to_string())
+print('결측', N - valid, '| 합계', N)
+`,
+ gof:o=>`V = ${PJ(o.v)}
+s = df[V].dropna()
+O = s.value_counts().reindex(present(V, s))
+N, k = O.sum(), len(O)
+E = N / k
+chi2 = ((O - E) ** 2 / E).sum()
+p = stats.chi2.sf(chi2, k - 1)
+print(pd.DataFrame({'관측빈도': O, '기대빈도': E, '잔차': O - E, '표준화 잔차': (O - E) / np.sqrt(E)}).round(3).to_string())
+print('χ²', chi2, '| df', k - 1, '| p', p, '| N', N)
+# 확인용: stats.chisquare(O)
+`,
+ chi:o=>`R, C = ${PJ(o.r)}, ${PJ(o.c)}
+d = df[[R, C]].dropna()
+tab = pd.crosstab(d[R], d[C]).reindex(index=present(R, d[R]), columns=present(C, d[C]))
+chi2, p, dof, exp = stats.chi2_contingency(tab, correction=False)
+N = tab.to_numpy().sum()
+V = np.sqrt(chi2 / (N * min(tab.shape[0] - 1, tab.shape[1] - 1)))
+print(tab, '\\n')
+print((tab.div(tab.sum(axis=1), axis=0) * 100).round(1), '\\n')
+print(pd.DataFrame(exp, index=tab.index, columns=tab.columns).round(2), '\\n')
+print('χ²', chi2, '| df', dof, '| p', p, "| Cramér's V", V, '| N', N, '| 기대빈도 5 미만 칸', (exp < 5).sum())
+`,
+ ordsum:o=>`VARS = ${PJ(o.vars)}
+for c in VARS:
+    L = LEVELS[c]
+    x = score(c).dropna().sort_values().to_numpy()
+    n = len(x)
+    lab = lambda q: L[int(np.floor(np.quantile(x, q) + 0.5)) - 1]  # 반올림 (0.5는 올림)
+    cnt = [int((x == i + 1).sum()) for i in range(len(L))]
+    print(c, '| N', n, '| 중앙값', lab(.5), '| 최빈값', L[int(np.argmax(cnt))], '| Q1', lab(.25), '| Q3', lab(.75),
+          '| 평균 순위점수', round(x.mean(), 3))
+    for l, k in zip(L, cnt):
+        print('   ', l, k, round(k / n * 100, 1), '%')
+`,
+ mwu:o=>`Y, G, A, B = ${PJ(o.y)}, ${PJ(o.g)}, ${PJ(o.a)}, ${PJ(o.b)}
+d = pd.DataFrame({'y': score(Y), 'g': df[G]}).dropna()
+x1 = d.loc[d.g == A, 'y'].to_numpy()
+x2 = d.loc[d.g == B, 'y'].to_numpy()
+n1, n2 = len(x1), len(x2)
+N = n1 + n2
+allv = np.concatenate([x1, x2])
+r = stats.rankdata(allv)                    # 동점은 평균 순위
+_, t = np.unique(allv, return_counts=True)
+T = (t ** 3 - t).sum()
+R1, R2 = r[:n1].sum(), r[n1:].sum()
+U = R1 - n1 * (n1 + 1) / 2
+mu = n1 * n2 / 2
+sg = np.sqrt(n1 * n2 / 12 * ((N + 1) - T / (N * (N - 1))))
+z = (U - mu - 0.5 * np.sign(U - mu)) / sg
+p = 2 * stats.norm.sf(abs(z))
+print('U', U, '| z', z, '| p', p, '| r', abs(z) / np.sqrt(N))
+print('평균 순위', A, R1 / n1, '|', B, R2 / n2, '| 순위합', R1, R2)
+# 확인용: stats.mannwhitneyu(x1, x2, alternative='two-sided', method='asymptotic', use_continuity=True)
+`,
+ kw:o=>`Y, G = ${PJ(o.y)}, ${PJ(o.g)}
+d = pd.DataFrame({'y': score(Y), 'g': df[G]}).dropna()
+keys = present(G, d.g)
+gs = [d.loc[d.g == k, 'y'].to_numpy() for k in keys]
+allv = np.concatenate(gs)
+N, k = len(allv), len(gs)
+r = stats.rankdata(allv)
+_, t = np.unique(allv, return_counts=True)
+T = (t ** 3 - t).sum()
+ns = [len(x) for x in gs]
+edges = np.cumsum([0] + ns)
+Rs = [r[edges[i]:edges[i + 1]].sum() for i in range(k)]
+H = 12 / (N * (N + 1)) * sum(R ** 2 / n for R, n in zip(Rs, ns)) - 3 * (N + 1)
+H = H / (1 - T / (N ** 3 - N))              # 동점 보정
+p = stats.chi2.sf(H, k - 1)
+print('H', H, '| df', k - 1, '| p', p, '| ε²', H / ((N ** 2 - 1) / (N + 1)))
+for name, n, R in zip(keys, ns, Rs):
+    print(name, '| N', n, '| 평균 순위', R / n)
+S2 = N * (N + 1) / 12 - T / (12 * (N - 1))
+pairs = k * (k - 1) / 2
+for i in range(k):
+    for j in range(i + 1, k):
+        z = (Rs[i] / ns[i] - Rs[j] / ns[j]) / np.sqrt(S2 * (1 / ns[i] + 1 / ns[j]))
+        pr = 2 * stats.norm.sf(abs(z))
+        print(keys[i], '-', keys[j], '| z', z, '| p', pr, '| Bonferroni p', min(1, pr * pairs))
+# 확인용: stats.kruskal(*gs)
+`,
+ spear:o=>PY.corr(o,1),
+ wilcox:o=>`X1, X2 = ${PJ(o.x1)}, ${PJ(o.x2)}
+d = pd.DataFrame({'x1': score(X1), 'x2': score(X2)}).dropna()
+diff = (d.x2 - d.x1).to_numpy()
+nz = diff[diff != 0]                         # 차이가 0인 행은 제외
+n = len(nz)
+r = stats.rankdata(np.abs(nz))
+_, t = np.unique(np.abs(nz), return_counts=True)
+T = (t ** 3 - t).sum()
+Wp = r[nz > 0].sum()
+Wm = n * (n + 1) / 2 - Wp
+mu = n * (n + 1) / 4
+sg = np.sqrt(n * (n + 1) * (2 * n + 1) / 24 - T / 48)
+z = (Wp - mu) / sg
+p = 2 * stats.norm.sf(abs(z))
+print('증가', (diff > 0).sum(), '| 감소', (diff < 0).sum(), '| 변화 없음', (diff == 0).sum())
+print('W+', Wp, '| W-', Wm, '| z', z, '| p', p, '| r', abs(z) / np.sqrt(n))
+# 확인용: stats.wilcoxon(d.x2, d.x1, zero_method='wilcox', correction=False, method='approx')
+`,
+ words:o=>PYTOK()+`
+
+V = ${PJ(o.v)}
+docs = df[V].dropna().tolist()
+n = len(docs)
+cnt, dc = count_words(docs)
+top = sorted(cnt.items(), key=lambda kv: (-kv[1], -dc[kv[0]]))
+print('응답 수', n, '| 평균 글자 수', round(sum(len(t) for t in docs) / n), '| 서로 다른 단어', len(cnt))
+for w, c in top[:100]:
+    print(w, c, dc[w], round(dc[w] / n * 100, 1))
+
+# 워드클라우드 그림 (선택): pip install wordcloud matplotlib
+# 한글 글꼴 경로를 지정해야 합니다 (예: Windows 'C:/Windows/Fonts/malgun.ttf', macOS '/System/Library/Fonts/AppleSDGothicNeo.ttc').
+# from wordcloud import WordCloud
+# import matplotlib.pyplot as plt
+# wc = WordCloud(font_path='C:/Windows/Fonts/malgun.ttf', width=640, height=360, background_color='white', max_words=60)
+# plt.imshow(wc.generate_from_frequencies(dict(top[:60]))); plt.axis('off'); plt.show()
+`,
+ kmeans:o=>`VARS = ${PJ(o.vars)}
+K = ${+o.k}
+STD = ${PJ(o.std)}
+d = pd.concat([num(c) for c in VARS], axis=1, keys=VARS).dropna()   # 모두 값이 있는 행만
+M = d.to_numpy(float)
+
+
+def scale(M, mode):
+    if mode == '정규화 안 함':
+        return M.copy()
+    if mode == '최소최대 정규화':
+        a, b = M.min(0), M.max(0)
+        return np.where(b > a, (M - a) / np.where(b > a, b - a, 1), 0.0)
+    m, s = M.mean(0), M.std(0, ddof=1)
+    return np.where(s > 0, (M - m) / np.where(s > 0, s, 1), 0.0)
+
+
+def kmeans(P, k):
+    n = len(P)
+    C = [P[np.argmin(((P - P.mean(0)) ** 2).sum(1))]]       # 평균에 가장 가까운 행
+    md = ((P - C[0]) ** 2).sum(1)
+    while len(C) < k:                                       # 가장 먼 행을 다음 중심으로
+        j = np.argmax(md)
+        C.append(P[j])
+        md = np.minimum(md, ((P - P[j]) ** 2).sum(1))
+    C = np.array(C, dtype=float)
+    lab = np.full(n, -1)
+    for it in range(300):
+        new = ((P[:, None, :] - C[None, :, :]) ** 2).sum(2).argmin(1)
+        if (new == lab).all():
+            break
+        lab = new
+        for c in range(k):
+            if (lab == c).any():
+                C[c] = P[lab == c].mean(0)
+    return lab, C, ((P - C[lab]) ** 2).sum(), it + 1
+
+
+P = scale(M, STD)
+lab, C, wss, iters = kmeans(P, K)
+tss = ((P - P.mean(0)) ** 2).sum()
+print('N', len(P), '| TSS', tss, '| WSS', wss, '| BSS', tss - wss, '| BSS/TSS %', (tss - wss) / tss * 100, '| 반복', iters)
+sizes = np.bincount(lab, minlength=K)
+print(pd.DataFrame(np.column_stack([sizes, sizes / len(P) * 100, [M[lab == c].mean(0) for c in range(K)]]),
+                   index=['군집 %d' % (c + 1) for c in range(K)], columns=['N', '%'] + VARS).round(3))
+print(pd.DataFrame(C, index=['군집 %d' % (c + 1) for c in range(K)], columns=VARS).round(3))
+
+if len(P) <= 2000:                                          # 평균 실루엣
+    Dm = np.sqrt(((P[:, None, :] - P[None, :, :]) ** 2).sum(2))
+    s = np.zeros(len(P))
+    for i in range(len(P)):
+        own = (lab == lab[i]); own[i] = False
+        if not own.any():
+            continue
+        a = Dm[i, own].mean()
+        b = min(Dm[i, lab == c].mean() for c in range(K) if c != lab[i] and (lab == c).any())
+        s[i] = (b - a) / max(a, b)
+    print('평균 실루엣', s.mean())
+
+for kk in range(1, min(8, len(P) - 1) + 1):                 # 엘보
+    print('k =', kk, '군집 내 제곱합', kmeans(P, kk)[2])
+`,
+ pca:o=>`VARS = ${PJ(o.vars)}
+STD = ${PJ(o.std)}
+d = pd.concat([num(c) for c in VARS], axis=1, keys=VARS).dropna()
+M = d.to_numpy(float)
+
+
+def scale(M, mode):
+    if mode == '정규화 안 함':
+        return M.copy()
+    if mode == '최소최대 정규화':
+        a, b = M.min(0), M.max(0)
+        return np.where(b > a, (M - a) / np.where(b > a, b - a, 1), 0.0)
+    m, s = M.mean(0), M.std(0, ddof=1)
+    return np.where(s > 0, (M - m) / np.where(s > 0, s, 1), 0.0)
+
+
+Z = scale(M, STD)
+Zc = Z - Z.mean(0)
+S = Zc.T @ Zc / (len(Z) - 1)
+val, vec = np.linalg.eigh(S)
+order = np.argsort(val)[::-1]
+val, vec = val[order], vec[:, order]
+for c in range(vec.shape[1]):                               # 부호 맞추기
+    if vec[np.argmax(np.abs(vec[:, c])), c] < 0:
+        vec[:, c] *= -1
+pct = val / val.sum() * 100
+print(pd.DataFrame({'고유값': val, '설명 %': pct, '누적 %': pct.cumsum()},
+                   index=['주성분 %d' % (i + 1) for i in range(len(val))]).round(4))
+m = int((val >= 1).sum()) if STD == '표준화 (z점수)' else int(np.argmax(pct.cumsum() >= 80)) + 1
+m = max(2, min(m, 5, len(VARS)))
+cols = ['주성분 %d' % (i + 1) for i in range(m)]
+print(pd.DataFrame(vec[:, :m] * np.sqrt(np.maximum(val[:m], 0)), index=VARS, columns=cols).round(3))   # 적재량
+scores = Zc @ vec[:, :m]
+print(pd.DataFrame(scores, columns=cols).head())             # 성분 점수
+`,
+ wordgrp:o=>PYTOK()+`
+
+V, G = ${PJ(o.v)}, ${PJ(o.g)}
+d = df[[V, G]].dropna()
+keys = present(G, d[G])
+W = {}
+for k in keys:
+    docs = d.loc[d[G] == k, V].tolist()
+    W[k] = count_words(docs) + (len(docs),)
+for k in keys:
+    cnt, dc, n = W[k]
+    others = [x for x in keys if x != k]
+    n_o = sum(W[x][2] for x in others)
+    def lift(w):
+        return (dc.get(w, 0) / n) / ((sum(W[x][1].get(w, 0) for x in others) + .5) / (n_o + 1))
+    for i, (w, c) in enumerate(sorted(cnt.items(), key=lambda kv: -kv[1])[:8], 1):
+        print(k, i, w, c, round(dc[w] / n * 100, 1), round(lift(w), 2))
+`};
+function pyCode(a,o){return pyHead(a,a.ps.filter(isCol).flatMap(p=>Array.isArray(o[p.k])?o[p.k]:[o[p.k]]))+(a.id=='corr'?PY.corr(o,0):PY[a.id](o))}
+function moreHTML(a){
+  let code='';
+  try{if(D&&!avail(a)){const o=opts[a.id]&&valid(a,opts[a.id])?opts[a.id]:defaults(a);if(a.ps.every(p=>Array.isArray(o[p.k])?o[p.k].length:o[p.k]!=null))code=pyCode(a,o)}}catch(e){code=''}
+  return `<details class=more><summary>더 자세히 보기: 계산 방법과 파이썬 코드</summary>${COMMON}<div class=fx>${DETAIL[a.id]}</div>
+<h4>파이썬 코드</h4>${code?`<p class=mut>지금 데이터와 고른 변수가 들어 있습니다. 분석용 데이터를 dstat_data.csv로 저장해 같은 폴더에서 실행하면 위 계산을 그대로 따라 같은 값을 냅니다 (pandas, numpy, scipy 필요).</p>
+<div class=row><button type=button class=mini data-act=pydata>분석용 데이터 저장 (dstat_data.csv)</button><button type=button class=mini data-act=pydatacopy>데이터 복사</button><button type=button class=mini data-act=pycopy>코드 복사</button><span class="mut actmsg" aria-live=polite></span></div><pre class=code><code>${esc(code)}</code></pre>`:'<p class=mut>지금 데이터로는 이 분석을 할 수 없어 코드를 만들지 않았습니다.</p>'}</details>`}
+
+/* ---------- 다변량 분석 (정규화 필요) ---------- */
+const STD=['표준화 (z점수)','최소최대 정규화','정규화 안 함'];
+function complete(vars){const X=vars.map(nums),id=[];for(let i=0;i<D.n;i++)if(X.every(c=>isFinite(c[i])))id.push(i);return{id,M:X.map(c=>id.map(i=>c[i]))}}
+function scaleCols(M,mode){return M.map(x=>{if(mode==STD[2])return x.slice();if(mode==STD[1]){const a=amin(x),b=amax(x);return x.map(v=>b>a?(v-a)/(b-a):0)}const m=mean(x),s=sd(x);return x.map(v=>s>0?(v-m)/s:0)})}
+const d2=(a,b)=>{let s=0;for(let j=0;j<a.length;j++)s+=(a[j]-b[j])**2;return s};
+function kmFit(P,k){
+  const n=P.length,d=P[0].length,mu=Array.from({length:d},(_,j)=>sum(P.map(p=>p[j]))/n);
+  let c0=0,bd=Infinity;P.forEach((p,i)=>{const v=d2(p,mu);if(v<bd){bd=v;c0=i}});
+  const C=[P[c0].slice()],md=P.map(p=>d2(p,C[0]));
+  while(C.length<k){let j=0;for(let i=1;i<n;i++)if(md[i]>md[j])j=i;C.push(P[j].slice());const c=C[C.length-1];P.forEach((p,i)=>{const v=d2(p,c);if(v<md[i])md[i]=v})}
+  const lab=new Array(n).fill(-1);let it=0;
+  for(;it<300;it++){let ch=0;P.forEach((p,i)=>{let b=0,bv=Infinity;for(let c=0;c<k;c++){const v=d2(p,C[c]);if(v<bv){bv=v;b=c}}if(lab[i]!=b){lab[i]=b;ch++}});
+    if(!ch)break;
+    for(let c=0;c<k;c++){const s=new Array(d).fill(0);let m=0;P.forEach((p,i)=>{if(lab[i]==c){m++;for(let j=0;j<d;j++)s[j]+=p[j]}});if(m)C[c]=s.map(v=>v/m)}}
+  return{lab,C,wss:sum(P.map((p,i)=>d2(p,C[lab[i]]))),it:it+1}}
+function jacobi(S){
+  const n=S.length,A=S.map(r=>r.slice()),V=A.map((_,i)=>A.map((_,j)=>+(i==j)));
+  for(let sw=0;sw<100;sw++){let off=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)off+=A[i][j]**2;if(off<1e-24)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(A[p][q])<1e-300)continue;
+      const th=(A[q][q]-A[p][p])/(2*A[p][q]),t=(th>=0?1:-1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<n;k++){const a=A[k][p],b=A[k][q];A[k][p]=c*a-s*b;A[k][q]=s*a+c*b}
+      for(let k=0;k<n;k++){const a=A[p][k],b=A[q][k];A[p][k]=c*a-s*b;A[q][k]=s*a+c*b}
+      for(let k=0;k<n;k++){const a=V[k][p],b=V[k][q];V[k][p]=c*a-s*b;V[k][q]=s*a+c*b}}}
+  const ev=A.map((r,i)=>r[i]),ord=ev.map((_,i)=>i).sort((a,b)=>ev[b]-ev[a]);
+  return{val:ord.map(i=>ev[i]),vec:ord.map(i=>{const v=V.map(r=>r[i]);let m=0;v.forEach((x,j)=>{if(Math.abs(x)>Math.abs(v[m])+1e-12)m=j});return v[m]<0?v.map(x=>-x):v})}}
+function pcaFit(Z){ // Z: columns, already scaled
+  const n=Z[0].length,d=Z.length,Zc=Z.map(x=>{const m=mean(x);return x.map(v=>v-m)});
+  const S=Zc.map(a=>Zc.map(b=>{let s=0;for(let i=0;i<n;i++)s+=a[i]*b[i];return s/(n-1)}));
+  const{val,vec}=jacobi(S),tot=sum(val),scores=vec.map(v=>Array.from({length:n},(_,i)=>{let s=0;for(let j=0;j<d;j++)s+=Zc[j][i]*v[j];return s}));
+  return{val,vec,tot,scores}}
+function scat2(x,y,g,xl,yl,gl,add,title){if(FL)[x,y,xl,yl]=[y,x,yl,xl];
+  const W=sW(440),H=sH(300),L=46,B=38,T=title?28:10,R=12,st=Math.ceil(x.length/3000),tx=niceTicks(amin(x),amax(x)),ty=niceTicks(amin(y),amax(y));
+  const xa=Math.min(amin(x),tx[0]),xb=Math.max(amax(x),tx[tx.length-1]),ya=Math.min(amin(y),ty[0]),yb=Math.max(amax(y),ty[ty.length-1]);
+  const sx=v=>L+(v-xa)/((xb-xa)||1)*(W-L-R),sy=v=>H-B-(v-ya)/((yb-ya)||1)*(H-B-T),fl=t=>f(t,Math.abs(t)<10&&t%1?1:0);
+  return `<svg class=svg viewBox="0 0 ${W} ${H}" role=img aria-label="${esc(xl)}, ${esc(yl)} 산점도">${tx.map(t=>`<line x1=${sx(t)} x2=${sx(t)} y1=${T} y2=${H-B} stroke="var(--line)"/><text x=${sx(t)} y=${H-B+15} text-anchor=middle>${fl(t)}</text>`).join('')}${ty.map(t=>`<line x1=${L} x2=${W-R} y1=${sy(t)} y2=${sy(t)} stroke="var(--line)"/><text x=${L-6} y=${sy(t)+4} text-anchor=end>${fl(t)}</text>`).join('')}
+${x.map((v,i)=>i%st?'':`<circle cx=${sx(v).toFixed(1)} cy=${sy(y[i]).toFixed(1)} r=3.6 fill="${g?PAL[g[i]%PAL.length]:'var(--amber)'}" stroke="var(--bg)" stroke-width=1 />`).join('')}${add?add((u,v)=>(FL?[sx(v),sy(u)]:[sx(u),sy(v)]).map(z=>+z.toFixed(1)),...(FL?[ya,yb,xa,xb]:[xa,xb,ya,yb])):''}${title?`<text x=${L} y=15 style="fill:var(--ink);font-weight:600;font-size:13px">${esc(title)}</text>`:''}
+<text x=${(L+W-R)/2} y=${H-6} text-anchor=middle>${esc(xl)}</text><text x=12 y=${(T+H-B)/2} text-anchor=middle transform="rotate(-90 12 ${(T+H-B)/2})">${esc(yl)}</text></svg>${gl?`<div class=key>${gl.map((l,j)=>`<span><i style="background:${PAL[j%PAL.length]}"></i>${esc(l)}</span>`).join('')}</div>`:''}${st>1?`<p class=mut>점이 많아 ${st}개 중 1개만 그렸습니다.</p>`:''}`}
+function silhouette(P,lab,k){const n=P.length;if(n>2000||k<2)return null;let s=0;
+  for(let i=0;i<n;i++){const dsum=new Array(k).fill(0),cn=new Array(k).fill(0);for(let j=0;j<n;j++){if(i==j)continue;dsum[lab[j]]+=Math.sqrt(d2(P[i],P[j]));cn[lab[j]]++}
+    if(!cn[lab[i]])continue;const a=dsum[lab[i]]/cn[lab[i]];let b=Infinity;for(let c=0;c<k;c++)if(c!=lab[i]&&cn[c])b=Math.min(b,dsum[c]/cn[c]);s+=(b-a)/Math.max(a,b)}
+  return s/n}
+function kmeans(o){
+  const v=o.vars,k=+o.k;if(v.length<2)throw E('수치형 변수를 2개 이상 고르세요.');
+  const{id,M}=complete(v),n=id.length;if(n<k*2)throw E(`값이 모두 있는 행(${n})이 너무 적습니다.`);
+  const Z=scaleCols(M,o.std),P=id.map((_,i)=>Z.map(c=>c[i])),{lab,C,wss,it}=kmFit(P,k);
+  const mu=Z.map(c=>mean(c)),tss=sum(P.map(p=>d2(p,mu))),bss=tss-wss,sil=silhouette(P,lab,k);
+  const sz=C.map((_,c)=>lab.filter(l=>l==c).length),gl=C.map((_,c)=>`군집 ${c+1}`);
+  const cm=C.map((_,c)=>M.map(x=>mean(x.filter((_,i)=>lab[i]==c))));
+  const desc_=C.map((cc,c)=>{const j=cc.map(Math.abs).indexOf(amax(cc.map(Math.abs)));return `군집 ${c+1}(${sz[c]}명)은 ${v[j]}이(가) ${cc[j]>0?'높음':'낮음'}`});
+  const ks=Array.from({length:Math.min(8,n-1)},(_,i)=>i+1),el=n<=50000?ks.map(kk=>kmFit(P,kk).wss):null;
+  const pc=pcaFit(Z),gx=pc.scores[0],gy=pc.scores[1];
+  return{lead:`${k}개 군집이 전체 변동의 ${f(bss/tss*100,1)}%를 설명합니다`,
+    figs:[{k:'군집 수',v:k},{k:'군집 간 / 전체 제곱합',v:f(bss/tss*100,1)+'%'},sil!=null&&{k:'평균 실루엣',v:f(sil,3)},{k:'N',v:n},{k:'반복 횟수',v:it}].filter(Boolean),
+    views:[V_('scatter','군집 산점도',()=>scat2(gx,gy,lab,`주성분 1 (${f(pc.val[0]/pc.tot*100,1)}%)`,`주성분 2 (${f(pc.val[1]/pc.tot*100,1)}%)`,gl)+'<p class=mut>변수가 여러 개라 주성분 1·2 평면에 옮겨 그렸습니다. 색이 군집입니다.</p>'),
+      ...(el?[V_('elbow','엘보 그래프',()=>lineChart(ks.map(String),el,'군집 수 k','군집 내 제곱합')+'<p class=mut>선이 크게 꺾인 뒤 완만해지는 지점이 알맞은 군집 수의 후보입니다.</p>')]:[]),
+      V_('profile','군집 프로필',()=>heatGrid(gl,v,cm.map(r=>r.map((x,j)=>{const s_=sd(M[j]);return s_>0?(x-mean(M[j]))/s_:0})),{sc:1.5,note:'칸의 값은 군집 평균이 전체 평균에서 표준편차 몇 개만큼 떨어졌는지(z)입니다. 파란색은 평균보다 높고 빨간색은 낮습니다.'})),
+      V_('size','군집 크기',()=>bars(sz.map((z,c)=>({l:gl[c],v:z,p:z/n*100})),'amber'))],
+    text:[desc_.join('. ')+'.',`정규화: ${o.std}. ${o.std==STD[2]?'변수 단위가 다르면 값이 큰 변수가 거리를 좌우하므로 결과가 왜곡될 수 있습니다.':'변수마다 단위와 크기가 달라도 같은 무게로 거리를 계산했습니다.'}`],
+    notes:[n<D.n&&`값이 하나라도 빈 ${D.n-n}개 행은 제외했습니다.`,sil==null&&'행이 2,000개를 넘어 실루엣 계수는 계산하지 않았습니다.',!el&&'행이 5만 개를 넘어 엘보 그래프는 그리지 않았습니다.','초기 중심은 무작위 없이 정해지므로 같은 데이터면 항상 같은 결과가 나옵니다.'].filter(Boolean),
+    tables:[{name:'군집별 평균 (원래 단위)',head:['군집','N','%',...v],fmt:['t',0,1,...v.map(()=>2)],rows:cm.map((r,c)=>[`군집 ${c+1}`,sz[c],sz[c]/n*100,...r])},
+      {name:`군집 중심 (${o.std==STD[2]?'원래 단위':'정규화한 값'})`,head:['군집',...v],fmt:['t',...v.map(()=>3)],rows:C.map((r,c)=>[`군집 ${c+1}`,...r])},
+      {name:'모형 요약',head:['전체 제곱합','군집 내 제곱합','군집 간 제곱합','군집 간 / 전체 %','평균 실루엣','반복 횟수'],fmt:[3,3,3,1,3,0],rows:[[tss,wss,bss,bss/tss*100,sil,it]]},
+      ...(el?[{name:'엘보 (군집 수별 군집 내 제곱합)',head:['k','군집 내 제곱합'],fmt:[0,3],rows:ks.map((kk,i)=>[kk,el[i]])}]:[])],
+    extra:[{name:'행별 군집',head:['행 번호','군집'],fmt:[0,0],rows:id.map((r,i)=>[r+1,lab[i]+1])}]}}
+function pca(o){
+  const v=o.vars;if(v.length<2)throw E('수치형 변수를 2개 이상 고르세요.');
+  const{id,M}=complete(v),n=id.length;if(n<3)throw E('값이 모두 있는 행이 3개 이상 필요합니다.');
+  const Z=scaleCols(M,o.std),{val,vec,tot,scores}=pcaFit(Z);let cu=0;
+  const ev=val.map((l,i)=>{cu+=l;return[`주성분 ${i+1}`,l,l/tot*100,cu/tot*100]});
+  let m=o.std==STD[0]?val.filter(l=>l>=1).length:ev.findIndex(r=>r[3]>=80)+1;m=Math.max(2,Math.min(m,5,v.length));
+  const ld=v.map((nm,j)=>[nm,...vec.slice(0,m).map((e,c)=>e[j]*Math.sqrt(Math.max(val[c],0)))]);
+  const top=c=>v.map((nm,j)=>[nm,Math.abs(vec[c][j])]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(', ');
+  return{lead:`주성분 ${m}개가 전체 변동의 ${f(ev[m-1][3],1)}%를 설명합니다. 주성분 1은 ${top(0)}와(과) 가장 관련이 큽니다`,
+    figs:[{k:'추출 성분',v:m},{k:'누적 설명',v:f(ev[m-1][3],1)+'%'},{k:'주성분 1 고유값',v:f(val[0],3)},{k:'N',v:n}],
+    views:[V_('scree','스크리 그래프',()=>lineChart(ev.map((_,i)=>'PC'+(i+1)),val,'주성분','고유값',o.std==STD[0]?1:null)+`<p class=mut>${o.std==STD[0]?'빨간 점선은 고유값 1(카이저 기준)입니다. ':''}꺾이는 지점까지의 성분을 남기는 것이 흔한 기준입니다.</p>`),
+      V_('scores','성분 점수',()=>scat2(scores[0],scores[1],null,`주성분 1 (${f(ev[0][2],1)}%)`,`주성분 2 (${f(ev[1][2],1)}%)`)),
+      V_('biplot','바이플롯',()=>{const lim=(sc,v)=>v>0?amax(sc):-amin(sc),k=.85*Math.min(...ld.flatMap(r=>[Math.abs(r[1])>1e-9?lim(scores[0],r[1])/Math.abs(r[1]):Infinity,Math.abs(r[2])>1e-9?lim(scores[1],r[2])/Math.abs(r[2]):Infinity]));
+        return scat2(scores[0],scores[1],null,`주성분 1 (${f(ev[0][2],1)}%)`,`주성분 2 (${f(ev[1][2],1)}%)`,null,(P)=>{const used=[],[ox,oy]=P(0,0);return ld.map(r=>{const[X,Y]=P(r[1]*k,r[2]*k);let ty=Y+(Y>oy?16:-8);while(used.some(u=>Math.abs(u[0]-X)<70&&Math.abs(u[1]-ty)<13))ty+=Y>oy?13:-13;used.push([X,ty]);
+          return `<line x1=${ox} y1=${oy} x2=${X} y2=${Y} stroke="var(--red)" stroke-width=2.5 /><circle cx=${X} cy=${Y} r=3.5 fill="var(--red)"/><text x=${X} y=${ty.toFixed(1)} text-anchor=${X>sW(440)*.68?'end':X<sW(440)*.32?'start':'middle'} style="fill:var(--red);font-weight:700;font-size:12px;paint-order:stroke;stroke:var(--bg);stroke-width:3px">${esc(trunc(r[0],10))}</text>`}).join('')})+'<p class=mut>점은 행의 성분 점수, 빨간 화살표는 변수의 적재량입니다. 화살표가 길수록 두 성분과 관련이 크고, 같은 방향의 화살표끼리는 서로 상관이 높습니다.</p>'}),
+      V_('loadings','적재량 히트맵',()=>heatGrid(v,Array.from({length:m},(_,c)=>`주성분 ${c+1}`),ld.map(r=>r.slice(1)),{d:3,sc:o.std==STD[0]?1:0,note:'파란색은 양, 빨간색은 음의 적재량이며 색이 진할수록 그 성분과 관련이 큽니다.'}))],
+    text:[`성분 수는 ${o.std==STD[0]?'고유값 1 이상(카이저 기준)':'누적 설명 80% 이상'}으로 정했습니다(최소 2, 최대 5). 적재량은 변수와 성분의 관련 정도로, 절댓값이 클수록 그 성분을 많이 이룹니다.`,
+      `정규화: ${o.std}. ${o.std==STD[0]?'상관행렬로 분석한 것과 같습니다.':o.std==STD[2]?'공분산행렬로 분석했습니다. 분산이 큰 변수가 첫 성분을 차지하기 쉽습니다.':'최소최대로 바꾼 값의 공분산행렬로 분석했습니다.'}`],
+    notes:[n<D.n&&`값이 하나라도 빈 ${D.n-n}개 행은 제외했습니다.`,'성분의 부호는 각 고유벡터에서 절댓값이 가장 큰 계수가 양수가 되도록 맞췄습니다.'].filter(Boolean),
+    tables:[{name:'고유값과 설명 비율',head:['성분','고유값','설명 %','누적 %'],fmt:['t',4,2,2],rows:ev},
+      {name:'성분 적재량',head:['변수',...Array.from({length:m},(_,c)=>`주성분 ${c+1}`)],fmt:['t',...Array(m).fill(3)],rows:ld},
+      {name:'고유벡터 (성분 계수)',head:['변수',...Array.from({length:m},(_,c)=>`주성분 ${c+1}`)],fmt:['t',...Array(m).fill(4)],rows:v.map((nm,j)=>[nm,...vec.slice(0,m).map(e=>e[j])])}],
+    extra:[{name:'행별 성분 점수',head:['행 번호',...Array.from({length:m},(_,c)=>`주성분 ${c+1}`)],fmt:[0,...Array(m).fill(4)],rows:id.map((r,i)=>[r+1,...scores.slice(0,m).map(s=>s[i])])}]}}
+
+/* ---------- 화면 ---------- */
+function msg(t,bad){$('#note').textContent=t;if(bad)$('#note').style.color='var(--red)';else $('#note').style.color=''}
+function renderData(){
+  $('#dinfo').textContent=`${D.name} · ${D.n}행 · ${D.cols.length}개 변수 (${typeCount()})`;
+  $('#s1').textContent=`${D.sample?'예시 데이터':D.name}, ${D.n}행`+(log.length?' (정제됨)':'');
+  $('#types').innerHTML=D.cols.map((c,i)=>`<button type=button data-i=${i} data-t=${c.type} aria-label="${esc(c.name)} 유형 바꾸기">${esc(c.name)} <i>${TL[c.type]}</i></button>`).join('');
+  const sh=Math.min(D.n,50);
+  $('#prev').innerHTML=`<table><thead><tr><th class=n>#</th>${D.cols.map(c=>`<th${c.type=='num'?' class=n':''}>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:sh},(_,r)=>`<tr><td class=n>${r+1}</td>${D.cols.map(c=>{const v=c.raw[r],k=miss(v)?'na':c.type=='num'&&isNaN(toNum(v))?'bad':'';return `<td class="${c.type=='num'?'n ':c.type=='txt'?'t ':''}${k}"${c.type=='txt'?` title="${esc(v)}"`:''}>${esc(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table>`+(D.n>sh?`<p class=mut style="padding:0 10px">처음 ${sh}행만 표시합니다.</p>`:'');
+}
+function avail(a){const N=N_(),G=C_(),R=R_(),O=O_(),T=T_(),gl=G.map(g=>levels(g).length),g2=gl.some(n=>n>=2&&n<=30);
+  switch(a.id){case'desc':case'norm':return N.length?'':'수치형 변수가 없습니다';
+    case'corr':case'reg':case'paired':return N.length>=2?'':'수치형 변수가 2개 이상 필요합니다';
+    case'ttest':case'anova':return !N.length?'수치형 변수가 없습니다':g2?'':'집단으로 나눌 범주형·서열형 변수가 없습니다';
+    case'freq':case'gof':return G.length?'':'범주형·서열형 변수가 없습니다';
+    case'chi':return gl.filter(n=>n>=2&&n<=30).length>=2?'':'범주형·서열형 변수가 2개 이상 필요합니다';
+    case'ordsum':return O.length?'':'서열형 변수가 없습니다';
+    case'mwu':case'kw':return !R.length?'서열형·수치형 변수가 없습니다':g2?'':'집단으로 나눌 변수가 없습니다';
+    case'spear':case'wilcox':return R.length>=2?'':'서열형·수치형 변수가 2개 이상 필요합니다';
+    case'kmeans':case'pca':return N.length>=2?'':'수치형 변수가 2개 이상 필요합니다';
+    case'words':return T.length?'':'텍스트형 변수가 없습니다';
+    case'wordgrp':return !T.length?'텍스트형 변수가 없습니다':g2?'':'집단으로 나눌 변수가 없습니다'}return''}
+function renderGrid(){$('#grid').innerHTML=GRPS.map(([g,t,d,c])=>`<div class=gh style="--c:var(--${c})"><h3>${t}</h3><span>${d}</span></div>`+A.filter(a=>a.g==g).map(a=>{const no=avail(a);return `<div class=cell><button type=button class=an id="an-${a.id}" data-id=${a.id} style="--c:var(--${a.c})" aria-pressed=${a.id==cur}${no?' disabled':''}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${ICON[a.id]}</svg></span><b>${a.name}</b><span>${no?esc(no):a.sub}</span></button><button type=button class=hb data-help="${a.id}" aria-label="${a.name} 설명 보기">?</button></div>`}).join('')).join('')}
+function renderOpts(a,o){
+  $('#opts').innerHTML=a.ps.map(p=>{
+    if(['nums','ranks','ords'].includes(p.t))return `<fieldset><legend>${p.l}</legend><div class=chips>${listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y)).map(n=>`<label class=chip><input type=checkbox data-k="${p.k}" value="${esc(n)}"${o[p.k].includes(n)?' checked':''}>${esc(n)}</label>`).join('')}</div></fieldset>`;
+    const L=p.t=='lvl'?levels(o[p.of]):listFor(p.t);
+    return `<label class=fld>${p.l}<select id="p-${p.k}" data-k="${p.k}">${L.map(n=>`<option${n==o[p.k]?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}).join('');
+}
+function cell(v,fm){return v==null||(typeof v=='number'&&!isFinite(v))?'–':typeof v=='number'&&fm!='t'?(fm=='p'?fp(v):f(v,fm)):esc(v)}
+function tableHTML(t){const wide=t.mx;
+  return `<h4>${esc(t.name)}</h4><div class=scroll><table class="${wide?'mx':t.head.length>4?'stack':''}"><thead><tr>${t.head.map((h,i)=>`<th${t.fmt[i]!='t'?' class=n':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${t.fmt[i]!='t'?' class=n':''}>${cell(v,t.fmt[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function run(){
+  if(!D)return;
+  if(!cur||avail(A.find(x=>x.id==cur)))cur=(A.find(x=>!avail(x))||A[0]).id;
+  const a=A.find(x=>x.id==cur);
+  if(!opts[cur]||!valid(a,opts[cur]))opts[cur]=defaults(a);
+  const o=opts[cur];renderOpts(a,o);
+    $('#report').style.setProperty('--c',`var(--${a.c})`);
+  $('#helpBox').innerHTML=`<summary>${a.name}: 방법 설명 보기</summary>${helpBody(a)}`;
+  try{
+    if(typeof jStat=='undefined')throw E('통계 라이브러리를 불러오지 못했습니다. 새로고침해 보세요.');
+    const r=a.run(o);r.a=a;last=r;ran[cur]=JSON.parse(JSON.stringify(o));
+    $('#report').innerHTML=`<h3>${esc(r.lead)}</h3><div class=figs>${r.figs.map(x=>`<div><b>${esc(x.v)}</b><span>${esc(x.k)}</span></div>`).join('')}</div>${vizHTML(r,o)}${(r.text||[]).map(t=>`<p>${esc(t)}</p>`).join('')}${r.tables.map(tableHTML).join('')}${r.notes?.length?`<ul class=notes>${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}`;
+    $('#rmeta').textContent=`${a.name} · ${D.sample?'예시 데이터':D.name}${log.length?` · 정제 ${log.length}단계 적용`:''}`;
+    $('#s2').textContent=`${a.name}, 결과표 ${r.tables.length+(r.extra?.length||0)}개`;msg('');
+  }catch(e){last=null;$('#report').innerHTML=`<div class=err>${esc(e.message)}</div>`;$('#s2').textContent=`${a.name}, 설정 확인 필요`;$('#rmeta').textContent=a.name}
+}
+
+
+/* ---------- 탐색 ---------- */
+function profile(){
+  const prof=D.cols.map(c=>{
+    const ne=c.raw.filter(v=>!miss(v)),ms=D.n-ne.length,u=new Set(ne).size,p={c,ms,ne:ne.length,u,out:0,bad:[],vari:[]};
+    if(c.type=='num'){const x=c.raw.map(toNum).filter(isFinite),sx=asc(x);p.bad=ne.filter(v=>isNaN(toNum(v)));
+      if(sx.length>=8){const q1=qt(sx,.25),q3=qt(sx,.75),iq=q3-q1;p.lo=q1-1.5*iq;p.hi=q3+1.5*iq;if(iq>0)p.out=x.filter(v=>v<p.lo||v>p.hi).length}
+      p.sum=x.length?`평균 ${f(mean(x))}, 범위 ${f(sx[0],1)}~${f(sx[sx.length-1],1)}`:'숫자 없음'}
+    else if(c.type=='txt'){const w=new Map();ne.forEach(t=>toks(t).forEach(x=>w.set(x,(w.get(x)||0)+1)));p.sum=`평균 ${f(ne.reduce((a,v)=>a+v.length,0)/(ne.length||1),0)}자, 자주 나온 단어: ${[...w].sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]).join(', ')||'없음'}`}
+    else{const cnt=new Map();for(const v of ne)cnt.set(v,(cnt.get(v)||0)+1);
+      const g=new Map();for(const v of cnt.keys()){const k=v.toLowerCase().replace(/\s+/g,' ');if(!g.has(k))g.set(k,[]);g.get(k).push(v)}
+      p.vari=[...g.values()].filter(a=>a.length>1);
+      const nb=ne.filter(v=>isNaN(toNum(v)));p.numish=ne.length>0&&u>2&&nb.length>0&&ne.filter(v=>!isNaN(numx(v))).length/ne.length>=.8;if(p.numish)p.bad=nb;
+      p.sum=c.type=='ord'?'순서: '+levels(c.name).map(v=>`${v} ${cnt.get(v)||0}`).join(' < '):[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([v,n])=>`${v} ${n}`).join(', ')+(cnt.size>3?` 외 ${cnt.size-3}개`:'')}
+    const I=[],ex=a=>a.slice(0,2).map(v=>`"${v}"`).join(', ');
+    if(ms)I.push({sev:'fix',t:`결측값 ${ms}개 (${f(ms/D.n*100,1)}%)`,m:c.type=='num'?['dropna','median','mean','fixed']:c.type=='txt'?['dropna','fixed']:['dropna','mode','fixed']});
+    if(p.bad.length)I.push({sev:'fix',t:`숫자가 아닌 값 ${p.bad.length}개 (예: ${ex(p.bad)})`,m:['numfix']});
+    if(p.vari.length)I.push({sev:'fix',t:`표기만 다른 같은 값 ${p.vari.length}묶음 (예: ${ex(p.vari[0])})`,m:['tidy']});
+    if(p.out)I.push({sev:'check',t:`이상치 ${p.out}개 (사분위범위 1.5배 밖)`,m:['winsor','outdrop']});
+    if(u<=1)I.push({sev:'info',t:'값이 하나뿐이라 분석에 쓸 수 없습니다',m:['dropcol']});
+    else if(c.type=='cat'&&u==ne.length&&ne.length>20&&!p.numish)I.push({sev:'info',t:'모든 값이 달라 식별자(ID)로 보입니다',m:['dropcol']});
+    p.I=I;return p});
+  const seen=new Set();let dup=0;for(let i=0;i<D.n;i++){const k=D.cols.map(c=>c.raw[i]).join('\u0001');if(seen.has(k))dup++;else seen.add(k)}
+  const iss=prof.flatMap(p=>p.I.map(x=>({...x,col:p.c.name})));
+  if(dup)iss.push({sev:'check',col:'(전체 행)',t:`완전히 같은 행 ${dup}개`,m:['dedup']});
+  const ord={fix:0,check:1,info:2};iss.sort((a,b)=>ord[a.sev]-ord[b.sev]);
+  return PR={prof,iss,dup,fix:iss.filter(x=>x.sev=='fix').length,check:iss.filter(x=>x.sev=='check').length}}
+const SEV={fix:'정제 필요',check:'확인 권장',info:'참고'};
+function issuesHTML(P,ttl){return P.iss.length?`<h4>${ttl}</h4><div class=scroll><table class="issues stack"><thead><tr><th>구분</th><th>변수</th><th>내용</th><th>추천 정제</th></tr></thead><tbody>${P.iss.map(x=>`<tr><td><span class="sev ${x.sev}">${SEV[x.sev]}</span></td><td>${esc(x.col)}</td><td>${esc(x.t)}</td><td>${x.m.map(m=>`<button type=button class="mini" data-m="${m}" data-col="${esc(x.col=='(전체 행)'?'':x.col)}">${CM.find(c=>c.id==m).name}</button>`).join('')}</td></tr>`).join('')}</tbody></table></div>`:''}
+const figsHTML=P=>`<div class=figs><div><b>${D.n}</b><span>행</span></div><div><b>${D.cols.length}</b><span>변수</span></div><div><b>${f(sum(P.prof.map(p=>p.ms))/(D.n*D.cols.length)*100,1)}%</b><span>빈 칸 비율</span></div><div><b>${P.dup}</b><span>중복 행</span></div><div><b>${sum(P.prof.map(p=>p.out))}</b><span>이상치</span></div></div>`;
+function verdict(P){return P.fix?`정제가 필요합니다. 꼭 고칠 문제 ${P.fix}건, 확인할 문제 ${P.check}건이 있습니다`:P.check?`바로 분석할 수 있지만 확인할 문제가 ${P.check}건 있습니다`:'문제가 없어 바로 분석할 수 있습니다'}
+function renderExplore(){
+  const P=profile(),cells=D.n*D.cols.length,msc=sum(P.prof.map(p=>p.ms));
+  $('#sx').textContent=P.fix+P.check?`문제 ${P.fix+P.check}건`:'문제 없음';
+  const av=A.map(a=>({a,no:avail(a)}));
+  $('#explore').innerHTML=`<div class=verdict><h3>${esc(verdict(P))}</h3></div>
+<div class=figs><div><b>${D.n}</b><span>행</span></div><div><b>${D.cols.length}</b><span>변수 (${typeCount()})</span></div><div><b>${f(msc/cells*100,1)}%</b><span>빈 칸 비율</span></div><div><b>${P.dup}</b><span>중복 행</span></div><div><b>${sum(P.prof.map(p=>p.out))}</b><span>이상치</span></div></div>
+${issuesHTML(P,'발견한 문제')}
+<h4>분석 가능한 항목 (${av.filter(x=>!x.no).length}/${A.length})</h4>
+${GRPS.map(([g,t])=>`<p class=avh>${t}</p><ul class=avail>${av.filter(x=>x.a.g==g).map(({a,no})=>no?`<li class=no><i aria-hidden=true>✕</i><span>${a.name}<small>${esc(no)}</small></span></li>`:`<li style="--c:var(--${a.c})"><i aria-hidden=true>✓</i><span><button type=button data-go="${a.id}">${a.name}</button> <button type=button data-help="${a.id}" aria-label="${a.name} 설명" style="border:0;color:var(--mut);font-weight:400">설명</button><small>${a.sub}</small></span></li>`).join('')}</ul>`).join('')}
+<h4>변수별 요약</h4><div class=scroll><table class=stack><thead><tr><th>변수</th><th>유형</th><th class=n>유효</th><th class=n>결측</th><th class=n>고유값</th><th>요약</th><th>상태</th></tr></thead><tbody>${P.prof.map(p=>`<tr><td>${esc(p.c.name)}</td><td>${TL[p.c.type]}형</td><td class=n>${p.ne}</td><td class=n>${p.ms}</td><td class=n>${p.u}</td><td style="white-space:normal">${esc(p.sum)}</td><td>${p.I.length?p.I.map(x=>`<span class="sev ${x.sev}">${SEV[x.sev]}</span>`).join(' '):'좋음'}</td></tr>`).join('')}</tbody></table></div>
+<div class=acts>${P.fix+P.check?'<button type=button class=pri data-step=clean>정제 단계로</button><button type=button data-step=analyze>그대로 분석하기</button>':'<button type=button class=pri data-step=analyze>분석 단계로</button><button type=button data-step=clean>그래도 정제하기</button>'}</div>`;
+}
+
+/* ---------- 정제 ---------- */
+const CM=[
+ {id:'dropna',name:'결측 행 삭제',sub:'빈 값이 있는 행을 지웁니다',ic:'<rect x="4" y="5" width="24" height="22" rx="2"/><path d="M4 12h24M4 20h24"/><path d="M11 16h10" stroke-width="3.5"/>'},
+ {id:'median',name:'중앙값으로 채우기',sub:'수치형 빈 값, 이상치에 강함',ic:'<path d="M7 26V15M13 26V8M19 26V11M25 26V19"/><path d="M3 16h26" stroke-dasharray="3 2"/>'},
+ {id:'mean',name:'평균으로 채우기',sub:'수치형 빈 값',ic:'<path d="M8 6h16"/><path d="M9 12l14 15M23 12L9 27"/>'},
+ {id:'mode',name:'최빈값으로 채우기',sub:'범주형 빈 값',ic:'<path d="M7 26V18M14 26V9M21 26V15M4 26h24"/><circle cx="14" cy="5" r="2.2"/>'},
+ {id:'fixed',name:'특정 값으로 채우기',sub:'입력한 값으로 빈 칸 채우기',ic:'<rect x="3" y="9" width="26" height="14" rx="2"/><path d="M10 12.5v7M8 12.5h4M8 19.5h4"/>'},
+ {id:'numfix',name:'숫자 형식 정리',sub:'단위·기호를 떼고 숫자만 남김',ic:'<path d="M13 5L10 27M22 5l-3 22M6 12h21M5 20h21"/>'},
+ {id:'tidy',name:'표기 통일',sub:'대소문자·띄어쓰기만 다른 값 합치기',ic:'<text x="16" y="22" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor" stroke="none" font-family="Figtree,sans-serif">Aa</text>'},
+ {id:'dedup',name:'중복 행 제거',sub:'완전히 같은 행은 하나만 남김',ic:'<rect x="4" y="4" width="15" height="15" rx="2"/><rect x="13" y="13" width="15" height="15" rx="2"/><path d="M18 18l5 5M23 18l-5 5"/>'},
+ {id:'winsor',name:'이상치를 경계값으로',sub:'사분위범위 1.5배 경계로 자름',ic:'<path d="M4 7h24M4 25h24" stroke-dasharray="3 2"/><path d="M9 25V12M16 25V7M23 25V16"/>'},
+ {id:'outdrop',name:'이상치 행 삭제',sub:'경계 밖 값이 있는 행을 지움',ic:'<circle cx="7" cy="21" r="1.6"/><circle cx="11" cy="18" r="1.6"/><circle cx="14" cy="22" r="1.6"/><circle cx="10" cy="25" r="1.6"/><path d="M20 5l7 7M27 5l-7 7"/>'},
+ {id:'zscore',name:'표준화 (z점수)',sub:'(x − 평균) ÷ 표준편차, 수치형',ic:'<path d="M3 26c6 0 7-18 13-18s7 18 13 18"/><path d="M16 8v18M3 29h26"/>'},
+ {id:'minmax',name:'최소최대 정규화',sub:'(x − 최솟값) ÷ 범위, 0~1로',ic:'<path d="M5 6h22M5 26h22"/><path d="M10 22l6-12 6 7"/>'},
+ {id:'log',name:'로그 변환',sub:'ln(x), 0이 있으면 ln(x+1)',ic:'<path d="M4 27c4-14 9-19 24-21"/><path d="M4 27h24"/>'},
+ {id:'dropcol',name:'불필요한 열 제외',sub:'값이 하나뿐인 열, ID 열',ic:'<rect x="11" y="4" width="10" height="24" rx="2"/><path d="M5 16h22" stroke-width="3.5"/>'}];
+const fmtv=v=>String(+(+v).toFixed(4));
+function op(id,t,dry,fv){
+  const P=PR||profile(),pm=new Map(P.prof.map(p=>[p.c.name,p])),cs=pred=>D.cols.filter(c=>(!t||c.name==t)&&pred(c,pm.get(c.name)));
+  let n=0,rm=null;const parts=[];
+  if(id=='dropna'){const cc=cs(()=>true);rm=new Set();for(let i=0;i<D.n;i++)if(cc.some(c=>miss(c.raw[i])))rm.add(i);n=rm.size}
+  else if(id=='mean'||id=='median'){for(const c of cs(c=>c.type=='num')){const x=c.raw.map(toNum).filter(isFinite);if(!x.length)continue;const v=fmtv(id=='mean'?mean(x):qt(asc(x),.5));let k=0;c.raw.forEach((r,i)=>{if(miss(r)){k++;if(!dry)c.raw[i]=v}});if(k){n+=k;parts.push(`${c.name} ${k}개 → ${v}`)}}}
+  else if(id=='mode'){for(const c of cs(c=>c.type=='cat'||c.type=='ord')){const m=new Map();c.raw.forEach(v=>{if(!miss(v))m.set(v,(m.get(v)||0)+1)});if(!m.size)continue;const md=[...m].sort((a,b)=>b[1]-a[1])[0][0];let k=0;c.raw.forEach((r,i)=>{if(miss(r)){k++;if(!dry)c.raw[i]=md}});if(k){n+=k;parts.push(`${c.name} ${k}개 → '${md}'`)}}}
+  else if(id=='fixed'){const v=String(fv??'').trim();if(v)for(const c of cs(()=>true)){if(c.type=='num'&&isNaN(toNum(v)))continue;let k=0;c.raw.forEach((r,i)=>{if(miss(r)){k++;if(!dry)c.raw[i]=v}});if(k){n+=k;parts.push(`${c.name} ${k}개 → '${v}'`)}}}
+  else if(id=='numfix'){for(const c of cs((c,p)=>c.type=='num'?p.bad.length>0:p.numish)){let k=0,z=0;c.raw.forEach((r,i)=>{if(!miss(r)&&isNaN(toNum(r))){const x=numx(r);k++;if(isNaN(x))z++;if(!dry)c.raw[i]=isNaN(x)?'':String(x)}});if(k){n+=k;parts.push(`${c.name} ${k}개 정리${z?`(그중 ${z}개는 숫자가 없어 빈 값)`:''}`);if(!dry){c.type='num';c.manual=false}}}}
+  else if(id=='tidy'){for(const c of cs(c=>c.type=='cat'||c.type=='ord')){const cnt=new Map();c.raw.forEach(v=>{if(!miss(v))cnt.set(v,(cnt.get(v)||0)+1)});const best=new Map();for(const[v,m]of cnt){const k=v.toLowerCase().replace(/\s+/g,' '),b=best.get(k);if(!b||m>cnt.get(b))best.set(k,v)}
+      let k=0;c.raw.forEach((r,i)=>{if(miss(r))return;const to=best.get(r.toLowerCase().replace(/\s+/g,' '));if(to!==r){k++;if(!dry)c.raw[i]=to}});if(k){n+=k;parts.push(`${c.name} ${k}개`)}}}
+  else if(id=='dedup'){rm=new Set();const seen=new Set();for(let i=0;i<D.n;i++){const k=D.cols.map(c=>c.raw[i]).join('\u0001');if(seen.has(k))rm.add(i);else seen.add(k)}n=rm.size}
+  else if(id=='outdrop'||id=='winsor'){if(id=='outdrop')rm=new Set();for(const c of cs((c,p)=>c.type=='num'&&p.out>0)){const p=pm.get(c.name);let k=0;c.raw.forEach((r,i)=>{const x=toNum(r);if(isFinite(x)&&(x<p.lo||x>p.hi)){k++;if(rm)rm.add(i);else if(!dry)c.raw[i]=fmtv(x<p.lo?p.lo:p.hi)}});if(k)parts.push(`${c.name} ${k}개`)}n=rm?rm.size:sum(parts.map(x=>+x.match(/(\d+)개$/)[1]))}
+  else if(id=='zscore'||id=='minmax'||id=='log'){for(const c of cs(c=>c.type=='num')){const x=c.raw.map(toNum),fx=x.filter(isFinite);if(fx.length<2)continue;let fn;
+      if(id=='zscore'){const m=mean(fx),sv=sd(fx);if(!(sv>0))continue;fn=v=>(v-m)/sv;parts.push(`${c.name} (평균 ${fmtv(m)}, 표준편차 ${fmtv(sv)})`)}
+      else if(id=='minmax'){const a=amin(fx),b=amax(fx);if(!(b>a))continue;fn=v=>(v-a)/(b-a);parts.push(`${c.name} (최솟값 ${fmtv(a)}, 최댓값 ${fmtv(b)})`)}
+      else{const a=amin(fx);if(a<0){parts.push(`${c.name}는 음수가 있어 건너뜀`);continue}const ad=a==0?1:0;fn=v=>Math.log(v+ad);parts.push(`${c.name} ${ad?'ln(x+1)':'ln(x)'}`)}
+      n+=fx.length;if(!dry)c.raw=c.raw.map((r,i)=>isFinite(x[i])?String(+fn(x[i]).toPrecision(12)):r)}}
+  else if(id=='dropcol'){const dc=t?D.cols.filter(c=>c.name==t):cs((c,p)=>p.I.some(x=>x.m.includes('dropcol')));n=dc.length;if(n>=D.cols.length)n=0;else if(!dry&&n)D.cols=D.cols.filter(c=>!dc.includes(c));parts.push(dc.map(c=>c.name).join(', '))}
+  if(rm&&!dry&&rm.size){for(const c of D.cols)c.raw=c.raw.filter((_,i)=>!rm.has(i));D.n-=rm.size}
+  const unit=['dropna','dedup','outdrop'].includes(id)?'행':id=='dropcol'?'열':'값';
+  const txt=`${CM.find(c=>c.id==id).name}: ${n}개 ${unit}${id=='dropcol'?` 제외 (${parts.join('')})`:['dropna','dedup','outdrop'].includes(id)?` 삭제${parts.length?` (${parts.join(', ')})`:''}`:` 변경 (${parts.join(', ')})`}${t?` · 대상 ${t}`:''}`;
+  return{n,txt}}
+function doStep(id,t,v){
+  if(!op(id,t,true,v).n)return null;
+  hst.push({cols:D.cols.map(c=>({...c,raw:[...c.raw]})),n:D.n,log:[...log],steps:[...steps]});
+  const r=op(id,t,false,v);bump();log.push(r.txt);steps.push({id,t,v});
+  for(const c of D.cols)if(!c.manual&&id!='numfix')c.type=detect(c.raw);bump();
+  opts={};PR=null;return r}
+function applyClean(id){
+  const r=doStep(id,$('#clTarget').value,$('#clVal').value);
+  if(!r)return cmsg('바꿀 것이 없습니다.');
+  clHi=null;$('#clTarget').value='';cmsg(r.txt);refresh()}
+function restore(h){bump();D.cols=h.cols;D.n=h.n;log=h.log;steps=h.steps||[];opts={};refresh()}
+function renderClean(){
+  const P=profile(),t0=$('#clTarget').value,names=D.cols.map(c=>c.name),t=names.includes(t0)?t0:'';
+  $('#clTarget').innerHTML=`<option value="">모든 해당 변수</option>`+names.map(n=>`<option${n==t?' selected':''}>${esc(n)}</option>`).join('');
+  $('#clHead').innerHTML=`<h3>${esc(P.fix+P.check?`남은 문제: 꼭 고칠 것 ${P.fix}건, 확인할 것 ${P.check}건`:'남은 문제가 없습니다')}</h3>`;
+  $('#clIss').innerHTML=figsHTML(P)+issuesHTML(P,log.length?'탐색 결과 (지금까지 정제 반영)':'탐색 결과')+'<h4 style="margin-top:22px">정제 방법</h4><p class=mut style="margin-top:0">문제 옆 버튼을 누르면 그 변수와 방법이 바로 선택됩니다.</p>';
+  const rec=new Set(P.iss.filter(x=>!t||x.col==t||x.col=='(전체 행)').flatMap(x=>x.m));
+  $('#cgrid').innerHTML=CM.map(m=>{const r=op(m.id,t,true,$('#clVal').value);return `<button type=button class="an${rec.has(m.id)?' rec':''}" id="cm-${m.id}" data-cm="${m.id}" style="--c:var(--${clHi==m.id?'red':'violet'})"${r.n?'':' disabled'}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${m.ic}</svg></span><b>${m.name}</b><span>${r.n?`${m.sub} · ${r.n}건 해당`:m.id=='fixed'&&!$('#clVal').value.trim()?'위 칸에 채울 값을 먼저 입력하세요':m.id=='fixed'?'해당 없음 (수치형 변수에는 숫자만 넣을 수 있어요)':'해당 없음'}</span>${rec.has(m.id)&&(r.n||m.id=='fixed')?'<span class=tag>추천</span>':''}</button>`}).join('');
+  $('#clog').innerHTML=log.length?log.map(l=>`<li>${esc(l)}</li>`).join(''):'<li class=mut style="list-style:none;margin-left:-22px">아직 적용한 정제가 없습니다. 원본 데이터로 분석합니다.</li>';
+  $('#undo').disabled=!hst.length;$('#reset').disabled=!hst.length;
+  $('#sc').textContent=log.length?`${log.length}단계 적용`:P.fix+P.check?'필요':'필요 없음';
+  const sv=!(window.claude&&!dl);$('#dC').hidden=!sv||!log.length;$('#dX').hidden=!sv||!log.length||typeof XLSX=='undefined'}
+function refresh(){renderFiles();renderData();PR=null;profile();$('#sx').textContent=PR.fix+PR.check?`문제 ${PR.fix+PR.check}건`:'문제 없음';$('#sc').textContent=log.length?`${log.length}단계 적용`:PR.fix+PR.check?'필요':'필요 없음';go(step)}
+function go(st){
+  if(st=='data'){$('#dataSec').scrollIntoView();return}
+  step=st;$('#exSec').hidden=st!='explore';$('#clSec').hidden=st!='clean';$('#anaWrap').hidden=st!='analyze';
+  document.querySelectorAll('button.st').forEach(b=>b.setAttribute('aria-current',b.dataset.step==st?'step':'false'));
+  PR=null;
+  if(st=='explore')renderExplore();else if(st=='clean')renderClean();else{profile();renderGrid();run();renderBatch()}
+  $('#sx').textContent=PR.fix+PR.check?`문제 ${PR.fix+PR.check}건`:'문제 없음';
+  if(st!='clean')$('#sc').textContent=log.length?`${log.length}단계 적용`:PR.fix+PR.check?'필요':'필요 없음'}
+
+/* ---------- 여러 파일에 같은 과정 적용 ---------- */
+function recipe(){return{types:{...types},steps:steps.map(x=>({...x})),an:Object.entries(ran).map(([id,o])=>({id,o:JSON.parse(JSON.stringify(o))}))}}
+const optTxt=(a,o)=>a.ps.filter(p=>p.t!='lvl'&&p.t!='std').map(p=>Array.isArray(o[p.k])?o[p.k].join(', '):o[p.k]).join(' / ')+(o.a!=null?` (${o.a} vs ${o.b})`:'');
+function stepTxt(x){const m=CM.find(c=>c.id==x.id).name;return `${m}${x.t?` · 대상 ${x.t}`:['zscore','minmax','log'].includes(x.id)?' · 모든 수치형 변수':' · 문제가 있는 모든 변수'}${x.id=='fixed'?` · 값 '${x.v}'`:''}`}
+function renderBatch(){
+  if(!D)return;
+  if(FILES.length<2){$('#batch').innerHTML='<p class=mut>파일을 2개 이상 불러오면, 지금 파일에 적용한 유형 변경·정제 단계·분석을 다른 파일에 똑같이 적용하고 결과를 한 번에 비교할 수 있습니다. 같은 형식(같은 변수 이름)의 파일일 때 잘 맞습니다.</p>';return}
+  const rc=recipe(),others=FILES.map((F,i)=>({F,i})).filter(x=>x.i!=act);
+  $('#batch').innerHTML=`<p>기준 파일 <b>${esc(D.name)}</b>에 적용한 과정입니다. 단계는 순서대로 다시 실행되며, 평균·중앙값·이상치 경계 같은 값은 각 파일의 데이터로 새로 계산합니다.</p>
+<h4>유형 변경</h4>${Object.keys(rc.types).length?`<ol class=recipe>${Object.entries(rc.types).map(([c,t])=>`<li>${esc(c)} → ${TL[t]}형</li>`).join('')}</ol>`:'<p class=mut>직접 바꾼 유형 없음 (각 파일에서 자동 판별)</p>'}
+<h4>정제 단계</h4>${rc.steps.length?`<ol class=recipe>${rc.steps.map(x=>`<li>${esc(stepTxt(x))}</li>`).join('')}</ol>`:'<p class=mut>적용한 정제 없음</p>'}
+<fieldset style="margin-top:10px"><legend>분석 (지금 파일에서 실행한 것)</legend><div class=chips>${rc.an.length?rc.an.map(({id,o})=>{const a=A.find(x=>x.id==id);return `<label class=chip><input type=checkbox data-ban="${id}" checked>${a.name}: ${esc(optTxt(a,o))}</label>`}).join(''):'<span class=mut>아직 실행한 분석이 없습니다.</span>'}</div></fieldset>
+<fieldset style="margin-top:10px"><legend>적용할 파일</legend><div class=chips>${others.map(({F,i})=>`<label class=chip><input type=checkbox data-bf="${i}" checked>${esc(F.D.name)}</label>`).join('')}</div></fieldset>
+<label class=chip style="margin-top:10px"><input type=checkbox id=bSelf checked>기준 파일 결과도 함께 비교</label>
+<div class=acts><button type=button id=bGo class=pri>선택한 파일에 적용</button><button type=button id=bOut${BR?'':' hidden'}>일괄 결과 파일 (.xlsx)</button></div>
+<p class=mut id=bnote aria-live=polite></p><div id=bres>${BR?batchHTML():''}</div>`}
+function runAnalyses(list){return list.map(({id,o})=>{const a=A.find(x=>x.id==id),no=avail(a);if(no)return{a,err:no};
+  if(!valid(a,o)){const miss_=a.ps.filter(isCol).flatMap(p=>Array.isArray(o[p.k])?o[p.k]:[o[p.k]]).filter(n=>!D.cols.some(c=>c.name==n));return{a,err:miss_.length?`변수 없음: ${miss_.join(', ')}`:'이 파일에서는 같은 변수·집단으로 분석할 수 없습니다 (유형이나 집단 값이 다름)'}}
+  try{const r=a.run(JSON.parse(JSON.stringify(o)));r.a=a;ran[id]=o;return{a,r}}catch(e){return{a,err:e.message}}})}
+function applyRecipe(i,rc){return withFile(i,()=>{const notes=[];
+  for(const [c,t] of Object.entries(rc.types)){const k=D.cols.find(x=>x.name==c);if(k){k.type=t;k.manual=true;types[c]=t;bump()}else notes.push(`유형 변경 건너뜀: '${c}' 열이 없습니다`)}
+  for(const x of rc.steps){if(x.t&&!D.cols.some(c=>c.name==x.t)){notes.push(`${stepTxt(x)}: '${x.t}' 열이 없어 건너뜀`);continue}
+    PR=null;const r=doStep(x.id,x.t,x.v);notes.push(r?r.txt:`${stepTxt(x)}: 바꿀 것이 없음`)}
+  PR=null;return{name:D.name,n:D.n,notes,res:runAnalyses(rc.an)}})}
+function batchHTML(){return BR.map(b=>`<div class=bfile><h4>${esc(b.name)}${b.self?' (기준 파일)':''}</h4><span class=mut>${b.n}행</span>${b.notes.length?`<ul class=mut>${b.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}<ul>${b.res.map(x=>`<li><b>${x.a.name}</b>: ${x.err?`<span class=err>${esc(x.err)}</span>`:esc(x.r.lead)}</li>`).join('')}</ul></div>`).join('')}
+function runBatch(){
+  const rc=recipe();rc.an=rc.an.filter(x=>document.querySelector(`[data-ban="${x.id}"]`)?.checked);
+  const tg=[...document.querySelectorAll('[data-bf]:checked')].map(x=>+x.dataset.bf);
+  if(!tg.length)return $('#bnote').textContent='적용할 파일을 고르세요.';
+  if(!rc.steps.length&&!rc.an.length&&!Object.keys(rc.types).length)return $('#bnote').textContent='적용할 과정이 없습니다. 먼저 정제나 분석을 해 보세요.';
+  const t0=performance.now();BR=[];
+  if($('#bSelf').checked){const r=runAnalyses(rc.an);BR.push({name:D.name,n:D.n,self:1,notes:[],res:r})}
+  for(const i of tg)BR.push(applyRecipe(i,rc));
+  renderFiles();renderBatch();$('#bnote').textContent=`${tg.length}개 파일에 적용했습니다 (${((performance.now()-t0)/1000).toFixed(1)}초). 정제가 적용된 파일은 위 목록에서 열어 확인하거나 되돌릴 수 있습니다.`}
+function batchXlsx(){const wb=XLSX.utils.book_new(),used=new Set(),sh=(nm,aoa)=>{nm=nm.replace(/[\\/?*\[\]:]/g,' ').slice(0,31);let k=nm,i=2;while(used.has(k))k=nm.slice(0,28)+'~'+i++;used.add(k);XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),k)};
+  sh('요약',[['파일','행 수','분석','결과','상태'],...BR.flatMap(b=>b.res.map(x=>[b.name,b.n,x.a.name,x.err?'':x.r.lead,x.err||'완료']))]);
+  sh('정제 기록',[['파일','순서','내용'],...BR.flatMap(b=>b.notes.map((n,i)=>[b.name,i+1,n]))]);
+  BR.forEach((b,fi)=>b.res.forEach(x=>{if(x.err)return;[...x.r.tables,...(x.r.extra||[])].forEach(t=>sh(`${fi+1} ${x.a.name} ${t.name}`,[[`파일: ${b.name}`],[`분석: ${x.a.name}`],[],t.head,...t.rows.map(r=>r.map(rawv))]))}));
+  return XLSX.write(wb,{bookType:'xlsx',type:'array'})}
+
+/* ---------- 결과 파일 ---------- */
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}`};
+const fname=ext=>`dStat_${last.a.name.replace(/\s+/g,'')}_${today()}.${ext}`;
+const rawv=v=>v==null||(typeof v=='number'&&!isFinite(v))?'':typeof v=='number'?+v.toPrecision(10):v;
+const allT=()=>[...last.tables,...(last.extra||[])];
+function csvText(){const q=v=>{v=String(rawv(v));return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return [`# ${last.a.name}`,`# ${last.lead}`,...log.map(l=>`# 정제: ${l}`),'',...allT().flatMap(t=>[`# ${t.name}`,t.head.map(q).join(','),...t.rows.map(r=>r.map(q).join(',')),''])].join('\r\n')}
+function xlsxData(){const wb=XLSX.utils.book_new(),used=new Set();
+  const sum0=[['분석',last.a.name],['데이터',D.sample?'예시 데이터':D.name],['결과',last.lead],...log.map((l,i)=>[`정제 ${i+1}`,l]),...((last.text||[]).map(t=>['해석',t])),...((last.notes||[]).map(t=>['참고',t]))];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum0),'요약');used.add('요약');
+  for(const t of allT()){let nm=t.name.replace(/[\\/?*\[\]:]/g,' ').slice(0,28),k=nm,i=2;while(used.has(k))k=nm+' '+i++;used.add(k);
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([t.head,...t.rows.map(r=>r.map(rawv))]),k)}
+  return XLSX.write(wb,{bookType:'xlsx',type:'array'})}
+function htmlReport(){const css=document.querySelector('style').textContent;
+  return `<!DOCTYPE html><html lang=ko><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(last.a.name)} 보고서</title><style>${css}body{max-width:960px;margin:auto;padding:24px}.vz{display:none}</style></head><body><p class=mut>dStat · ${esc(last.a.name)} · ${esc(D.sample?'예시 데이터':D.name)} · ${today()}</p>${log.length?`<p class=mut>정제: ${log.map(esc).join(' / ')}</p>`:''}<div id=report style="--c:var(--${last.a.c})">${$('#report').innerHTML}</div></body></html>`}
+async function saveFile(name,ext,mk,say){
+  if(!dl&&window.claude)return say('이 화면에서는 파일 저장을 쓸 수 없습니다.',true);
+  try{const data=mk();
+    if(dl)await dl.save({filename:name,data});
+    else{const u=URL.createObjectURL(new Blob([data],{type:{xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',csv:'text/csv;charset=utf-8',html:'text/html;charset=utf-8'}[ext]})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}say(`${name} 파일을 저장했습니다.`)}
+  catch(e){say(e?.code=='declined'?'저장을 취소했습니다.':e?.code=='rate_limited'?'잠시 후 다시 시도하세요.':'파일을 저장하지 못했습니다: '+(e?.message||e),e?.code!='declined')}}
+function save(ext){if(!last)return msg('먼저 분석 결과를 만드세요.',true);saveFile(fname(ext),ext,()=>ext=='xlsx'?xlsxData():ext=='csv'?'﻿'+csvText():htmlReport(),msg)}
+function saveCodeData(btn){const say=(t,bad)=>{const m=btn.closest('.more').querySelector('.actmsg');m.textContent=t;m.style.color=bad?'var(--red)':''};
+  const q=v=>{v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},csv=()=>dataAoa().map(r=>r.map(q).join(',')).join('\r\n');
+  if(btn.dataset.act=='pydatacopy'){navigator.clipboard.writeText(csv()).then(()=>say('데이터를 CSV 형식으로 복사했습니다. 메모장에 붙여넣어 dstat_data.csv(UTF-8)로 저장하세요.'),()=>say('복사가 허용되지 않았습니다.',true));return}
+  saveFile('dstat_data.csv','csv',()=>'\ufeff'+csv(),say)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act=='pycopy'){const t=b.closest('.more').querySelector('pre code').textContent,m=b.closest('.more').querySelector('.actmsg');navigator.clipboard.writeText(t).then(()=>{m.textContent='코드를 복사했습니다.';m.style.color=''},()=>{m.textContent='복사가 허용되지 않았습니다. 코드를 직접 선택해 복사하세요.';m.style.color='var(--red)'})}
+  else saveCodeData(b)});
+const cmsg=(t,bad)=>{$('#cnote').textContent=t;$('#cnote').style.color=bad?'var(--red)':''};
+const dataAoa=()=>[D.cols.map(c=>c.name),...Array.from({length:D.n},(_,i)=>D.cols.map(c=>c.type=='num'&&!isNaN(toNum(c.raw[i]))?toNum(c.raw[i]):c.raw[i]))];
+function saveData(ext){const nm=`${(D.sample?'예시데이터':D.name.replace(/\.[^.]+$/,''))}_정제_${today()}.${ext}`;
+  saveFile(nm,ext,()=>{if(ext=='csv'){const q=v=>{v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return '\ufeff'+dataAoa().map(r=>r.map(q).join(',')).join('\r\n')}
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dataAoa()),'데이터');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['순서','정제 내용'],...log.map((l,i)=>[i+1,l])]),'정제 기록');return XLSX.write(wb,{bookType:'xlsx',type:'array'})},cmsg)}
+
+/* ---------- 예시 데이터 ---------- */
+function sampleRows(){
+  let s=20261216;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const nr=()=>Math.sqrt(-2*Math.log(1-rnd()))*Math.cos(2*Math.PI*rnd()),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),r1=v=>Math.round(v*10)/10;
+  const rows=[['반','성별','주당 공부시간','수면시간','중간고사','기말고사','만족도','추천 의향','수업 소감']];
+  const PO=['설명이 자세해서 이해가 잘 됐어요','예제가 많아서 복습하기 좋았습니다','과제가 실력 향상에 도움이 됐어요','선생님 설명이 친절하고 재미있었어요','질문에 바로 답해 주셔서 좋았어요'],NG=['진도가 너무 빨라서 따라가기 힘들었어요','과제가 많아서 부담스러웠어요','시험 범위가 넓어서 공부하기 어려웠습니다','예제가 부족해서 이해가 어려웠어요','설명이 빨라서 놓친 부분이 많았어요'],MI=['무난한 수업이었고 과제 양은 적당했어요','전반적으로 괜찮았지만 진도가 조금 빨랐어요','예제는 좋았는데 시험이 어려웠어요'],pick=a=>a[Math.floor(rnd()*a.length)];
+  for(let i=0;i<90;i++){const c='ABC'[i%3],g=rnd()<.5?'남':'여',ce={A:0,B:1.5,C:-1.2}[c];
+    const st=cl(10+ce+3*nr(),1,22),sl=cl(7+.8*nr(),4,9.5),mid=cl(48+2.4*st+3*(sl-7)+(c=='B'?3:0)+8*nr(),20,100),fin=cl(.65*mid+22+1.1*st+(g=='여'?2:0)+6*nr(),20,100);
+    const sat=fin+6*nr()>82?'높음':fin+6*nr()>66?'보통':'낮음';
+    const rec=cl(Math.round((fin-58)/9+.9*nr()),1,5),pool=sat=='높음'?PO:sat=='낮음'?NG:MI,txt=i%17==4?'':rnd()<.4?pick(pool)+'. '+pick(rnd()<.7?pool:MI):pick(pool);
+    rows.push([i%23==7?c.toLowerCase():c,g,i==45?60:r1(st),i%37==5?'':i%29==3?r1(sl)+'시간':r1(sl),i%31==11?'':Math.round(mid),Math.round(fin),i%41==20?'':sat,rec,txt])}
+  rows.push([...rows[11]],[...rows[21]]);
+  return rows}
+
+/* ---------- 이벤트 ---------- */
+function dmsg(t,bad){$('#dnote').textContent=t;$('#dnote').style.color=bad?'var(--red)':''}
+async function fileRows(file){
+  if(/\.(xlsx|xls)$/i.test(file.name)){
+    if(typeof XLSX=='undefined')throw E('엑셀 라이브러리를 불러오지 못했습니다. CSV로 저장해 올려 주세요.');
+    const wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array'}),sh=wb.SheetNames[0];
+    return{rows:XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!=='')),note:wb.SheetNames.length>1?`${file.name}: 시트 ${wb.SheetNames.length}개 중 첫 시트(${sh})를 불러왔습니다.`:''}}
+  return{rows:parseCSV(await file.text()),note:''}}
+async function readFiles(list){
+  const fs=[...list].filter(f=>/\.(csv|tsv|txt|xlsx|xls)$/i.test(f.name));if(!fs.length)return dmsg('CSV, TSV, TXT, XLSX 파일만 불러올 수 있습니다.',true);
+  const big=fs.filter(f=>f.size>(/\.xlsx?$/i.test(f.name)?15e6:60e6));
+  const notes=[],t0=performance.now();let first=-1,ok=0;
+  for(const [k,f] of fs.entries()){dmsg(`읽는 중… ${k+1}/${fs.length} ${f.name} (${(f.size/1e6).toFixed(1)}MB)`);await new Promise(r=>setTimeout(r,0));
+    try{const{rows,note}=await fileRows(f);if(note)notes.push(note);if(setData(rows,f.name,false,false)){ok++;if(first<0)first=FILES.length-1}}catch(e){notes.push(`${f.name}: 읽지 못했습니다 (${e.message})`)}}
+  if(first>=0)activate(first);
+  dmsg([`${ok}개 파일을 불러왔습니다 (${((performance.now()-t0)/1000).toFixed(1)}초).${FILES.length>1?' 아래 목록에서 파일을 바꿔 볼 수 있습니다.':''}`,...notes,big.length?`큰 파일(${big.map(f=>f.name).join(', ')})은 브라우저에 따라 느리거나 멈출 수 있습니다.`:''].filter(Boolean).join(' '),ok<fs.length)}
+$('#file').addEventListener('change',e=>{if(e.target.files.length)readFiles(e.target.files);e.target.value=''});
+const SNAME='예시 데이터 (가상의 학생 성적·설문, 정제 연습용 오류 포함)';
+$('#sample').addEventListener('click',()=>setData(sampleRows(),SNAME,true));
+$('#pasteGo').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim())return dmsg('붙여넣은 내용이 없습니다.',true);setData(parseCSV(t),'붙여넣은 데이터',false)});
+const ds=$('#dataSec');
+ds.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('over')});
+ds.addEventListener('dragleave',()=>$('#drop').classList.remove('over'));
+ds.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('over');if(e.dataTransfer.files.length)readFiles(e.dataTransfer.files)});
+$('#files').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.f!=null){const i=+b.dataset.f;if(i!=act)activate(i)}
+  else if(b.dataset.x!=null){const i=+b.dataset.x;if(FILES.length<2)return;stash();const nm=FILES[i].D.name;FILES.splice(i,1);BR=null;if(i==act){act=-1;load(Math.min(i,FILES.length-1));activate(act)}else{if(i<act)act--;renderFiles()}dmsg(`${nm}을(를) 닫았습니다.`)}});
+$('#types').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=D.cols[+b.dataset.i];c.type={num:'cat',cat:'ord',ord:'txt',txt:'num'}[c.type];c.manual=true;types[c.name]=c.type;bump();opts={};refresh()});
+document.querySelector('.route').addEventListener('click',e=>{const b=e.target.closest('button.st');if(b&&D)go(b.dataset.step)});
+$('#explore').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.step)go(b.dataset.step);
+  else if(b.dataset.help)openHelp(b.dataset.help);
+  else if(b.dataset.go){cur=b.dataset.go;go('analyze')}
+  else if(b.dataset.m){clHi=b.dataset.m;go('clean');$('#clTarget').value=b.dataset.col;renderClean();(clHi=='fixed'?$('#clVal'):$('#cm-'+clHi))?.focus()}});
+$('#clTarget').addEventListener('change',()=>{clHi=null;renderClean()});
+$('#clIss').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;clHi=b.dataset.m;$('#clTarget').value=b.dataset.col;renderClean();(clHi=='fixed'?$('#clVal'):$('#cm-'+clHi))?.focus()});
+$('#clVal').addEventListener('input',()=>renderClean());
+$('#cgrid').addEventListener('click',e=>{const b=e.target.closest('[data-cm]');if(b&&!b.disabled)applyClean(b.dataset.cm)});
+$('#undo').addEventListener('click',()=>{if(hst.length){restore(hst.pop());cmsg('마지막 정제를 되돌렸습니다.')}});
+$('#reset').addEventListener('click',()=>{if(hst.length){restore(hst[0]);hst=[];cmsg('원본 데이터로 되돌렸습니다.')}});
+$('#goA').addEventListener('click',()=>go('analyze'));
+$('#batch').addEventListener('click',e=>{if(e.target.closest('#bGo'))runBatch();else if(e.target.closest('#bOut')){if(!BR)return;if(typeof XLSX=='undefined')return $('#bnote').textContent='엑셀 라이브러리를 불러오지 못했습니다.';saveFile(`dStat_일괄결과_${today()}.xlsx`,'xlsx',batchXlsx,t=>$('#bnote').textContent=t)}});
+$('#dlgX').addEventListener('click',()=>{const d=$('#dlg');try{d.close()}catch{d.removeAttribute('open')}});
+$('#dX').addEventListener('click',()=>saveData('xlsx'));
+$('#dC').addEventListener('click',()=>saveData('csv'));
+$('#grid').addEventListener('click',e=>{const h=e.target.closest('.hb');if(h)return openHelp(h.dataset.help);const b=e.target.closest('.an');if(!b||!D)return;cur=b.dataset.id;renderGrid();run();if(innerWidth<1020)$('#resSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+function vzRedraw(k){const o=opts[cur];if(ran[cur]){ran[cur].viz=o.viz;ran[cur].flip=o.flip;ran[cur].vs=o.vs}
+  const r=last;$('#report').querySelectorAll('[data-viz]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.viz==k));
+  $('#vzCtl').innerHTML=vizCtl(r,k,o);const out=$('#vzOut');out.style.setProperty('--vw',vzState(o).w);out.style.setProperty('--vh',vzState(o).h);out.innerHTML=vizOut(r,k,o)}
+const vzKey=()=>$('#report [data-viz][aria-pressed=true]')?.dataset.viz||last?.views?.[0]?.k;
+$('#report').addEventListener('click',e=>{if(!last?.views)return;const o=opts[cur];
+  const b=e.target.closest('[data-viz]');if(b){o.viz=b.dataset.viz;return vzRedraw(o.viz)}
+  if(e.target.closest('[data-flip]')){o.flip=!o.flip;vzRedraw(vzKey());$('#report [data-flip]')?.focus();return}
+  if(e.target.closest('[data-vsreset]')){delete o.vs;vzRedraw(vzKey());$('#report [data-vsreset]')?.focus()}});
+$('#report').addEventListener('input',e=>{const el=e.target.closest('[data-vs]');if(!el||!last?.views)return;const o=opts[cur];o.vs={...(o.vs||{w:1,h:1}),[el.dataset.vs]:+el.value/100};
+  el.nextElementSibling.textContent=el.value+'%';if(ran[cur])ran[cur].vs=o.vs;const k=vzKey(),out=$('#vzOut');out.style.setProperty('--vw',o.vs.w);out.style.setProperty('--vh',o.vs.h);out.innerHTML=vizOut(last,k,o)});
+$('#opts').addEventListener('change',e=>{const el=e.target,k=el.dataset.k,o=opts[cur],a=A.find(x=>x.id==cur);if(!k)return;
+  if(el.type=='checkbox')o[k]=[...$('#opts').querySelectorAll(`input[data-k="${k}"]:checked`)].map(i=>i.value);else o[k]=el.value;
+  if(a.id=='reg'&&k=='y')o.xs=o.xs.filter(x=>x!=o.y);
+  for(const p of a.ps)if(p.t=='lvl'&&p.of==k){const L=levels(o[k]);o[p.k]=p.k=='a'?L[0]:L[1]??L[0]}
+  run();const f1=document.getElementById(el.id);if(f1&&el.id)f1.focus()});
+$('#bX').addEventListener('click',()=>save('xlsx'));
+$('#bC').addEventListener('click',()=>save('csv'));
+$('#bH').addEventListener('click',()=>save('html'));
+$('#bK').addEventListener('click',async()=>{if(!last)return msg('먼저 분석 결과를 만드세요.',true);
+  const tsv=allT().map(t=>[t.name,t.head.join('\t'),...t.rows.map(r=>r.map(rawv).join('\t'))].join('\n')).join('\n\n');
+  try{await navigator.clipboard.writeText(tsv);msg('결과표를 복사했습니다. 엑셀에 바로 붙여넣을 수 있습니다.')}catch{msg('복사가 허용되지 않았습니다.',true)}});
+
+setData(sampleRows(),SNAME,true);
+if(!window.claude){for(const id of['#bX','#bC','#bH'])$(id).hidden=false;if(typeof XLSX=='undefined')$('#bX').hidden=true}
+else (async()=>{try{dl=await window.claude.use('downloads')}catch{dl=null}
+  if(dl){for(const id of['#bX','#bC','#bH'])$(id).hidden=false;if(typeof XLSX=='undefined')$('#bX').hidden=true}})();
+}
+</script>
+</body>
+</html>
