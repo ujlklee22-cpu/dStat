@@ -27,7 +27,16 @@ header p{margin:0;color:var(--mut);max-width:62ch}
 .st::after{content:"";position:absolute;box-sizing:border-box;top:0;left:0;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
 .st b{display:block;font-size:15px}.st span{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}
 main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:1020px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+#split{display:none}
+@media(min-width:1020px){main{grid-template-columns:minmax(0,var(--lw,380px)) 76px minmax(0,1fr);column-gap:0}
+  #split{display:block;position:relative;cursor:col-resize;touch-action:none;outline:none}
+  #split::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%);background:var(--line);transition:background .15s,width .15s}
+  #split:hover::before,#split:focus-visible::before,#split.drag::before{background:var(--blue);width:4px}
+  #split i{position:sticky;top:calc(50vh - 26px);display:block;margin:0 auto;width:16px;height:52px;border-radius:8px;background:var(--bg);border:2px solid var(--line);box-sizing:border-box}
+  #split i::before{content:"";position:absolute;inset:14px 4px;border-inline:2px solid var(--mut);border-radius:1px}
+  #split:hover i,#split:focus-visible i,#split.drag i{border-color:var(--blue)}
+  #split:focus-visible i{box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 35%,transparent)}
+  body.dragging{user-select:none;cursor:col-resize}}
 #steps,#anaWrap{display:grid;gap:28px;align-content:start}
 [hidden]{display:none!important}
 h2{font-size:22px;margin:0 0 12px;display:flex;align-items:center;gap:10px;font-weight:800}
@@ -206,7 +215,7 @@ footer .in{max-width:1240px;margin:auto}
 <div class="types" id="types"></div>
 <div id="prev"></div>
 </section>
-
+<div id="split" role="separator" aria-orientation="vertical" aria-controls="dataSec" aria-label="데이터 패널 너비 조절" aria-valuemin="260" aria-valuenow="380" aria-valuemax="800" tabindex="0" title="끌어서 너비 조절 · 두 번 누르면 원래대로"><i></i></div>
 <div id="steps">
 <section id="exSec" aria-labelledby="h-ex">
 <h2 id="h-ex">데이터 탐색</h2>
@@ -1850,6 +1859,20 @@ setData(sampleRows(),SNAME,true);
 if(!window.claude){for(const id of['#bX','#bC','#bH'])$(id).hidden=false;if(typeof XLSX=='undefined')$('#bX').hidden=true}
 else (async()=>{try{dl=await window.claude.use('downloads')}catch{dl=null}
   if(dl){for(const id of['#bX','#bC','#bH'])$(id).hidden=false;if(typeof XLSX=='undefined')$('#bX').hidden=true}})();
+
+/* ---------- 데이터·탐색 패널 사이 분리선 (끌어서 너비 조절) ---------- */
+(()=>{const sp=$('#split'),mn=$('main'),ds=$('#dataSec'),MIN=260,GAP=76,max=()=>Math.max(MIN,mn.clientWidth-GAP-420);
+  const save=w=>{try{w==null?localStorage.removeItem('dstat-lw'):localStorage.setItem('dstat-lw',w)}catch{}};
+  const set=(w,keep)=>{w=Math.round(Math.min(max(),Math.max(MIN,w)));mn.style.setProperty('--lw',w+'px');sp.setAttribute('aria-valuenow',w);sp.setAttribute('aria-valuemax',max());if(!keep)save(w)};
+  const reset=()=>{mn.style.removeProperty('--lw');sp.setAttribute('aria-valuenow',380);save(null)};
+  try{const v=+localStorage.getItem('dstat-lw');if(v)set(v,1)}catch{}
+  sp.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();try{sp.setPointerCapture(e.pointerId)}catch{}sp.classList.add('drag');document.body.classList.add('dragging');
+    const x0=e.clientX,w0=ds.getBoundingClientRect().width,mv=ev=>set(w0+ev.clientX-x0,1),up=ev=>{sp.classList.remove('drag');document.body.classList.remove('dragging');set(w0+ev.clientX-x0);sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up)};
+    sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up)});
+  sp.addEventListener('keydown',e=>{const w=ds.getBoundingClientRect().width,d={ArrowLeft:-20,ArrowRight:20,ArrowUp:20,ArrowDown:-20}[e.key];
+    if(d!=null)set(w+(e.shiftKey?d*3:d));else if(e.key=='Home')set(MIN);else if(e.key=='End')set(max());else if(e.key=='Enter'||e.key==' ')reset();else return;e.preventDefault()});
+  sp.addEventListener('dblclick',reset);
+  addEventListener('resize',()=>{const v=parseFloat(mn.style.getPropertyValue('--lw'));if(v&&v>max())set(max(),1)})})();
 }
 </script>
 </body>
