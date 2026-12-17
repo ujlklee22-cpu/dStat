@@ -66,6 +66,9 @@ button.st[aria-current=step] b{text-decoration:underline;text-decoration-thickne
 .wbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}.wbg .fld select,.wbsec .fld select,.wbsec .fld input{width:100%}
 .wbsec .fld{display:grid;gap:4px;margin-bottom:8px}.wbsec .fld input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;box-sizing:border-box}
 .wbp{font-size:14px}#wbNote{margin:0;padding:0 14px 10px}#wbNote:empty{display:none}
+.splitf{display:grid;flex-basis:100%;box-sizing:border-box;border:2px solid var(--teal);border-radius:10px;padding:8px 12px;margin-bottom:8px;color:var(--ink);font-size:14px}
+.splitg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(300px*var(--vw,1))),1fr));gap:14px 18px}.splitc{min-width:0;border-top:2px solid var(--line);padding-top:6px}
+.splitc h5{margin:0 0 6px;font-size:15px}.splitc h5 small{color:var(--mut);font-weight:400;margin-left:4px}
 .vt .vmeta{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;font-weight:400}
 .vt .iss{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0}.vt .iss+.iss{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px}
 .vt .ib{display:inline-flex;flex-wrap:wrap;gap:4px}.vt .okm{color:var(--green);font-weight:600;font-size:14px}
@@ -280,7 +283,7 @@ footer .in{max-width:1240px;margin:auto}
 <div id="anaWrap" hidden>
 <section id="anaSec" aria-labelledby="h-ana">
 <h2 id="h-ana">분석 선택</h2>
-<p class="mut" style="margin-top:-6px">변수 유형별로 쓸 수 있는 방법을 묶었습니다. 카드의 ? 를 누르면 방법 설명을 볼 수 있습니다.</p>
+<p class="mut" style="margin-top:-6px">변수 유형별로 쓸 수 있는 방법을 묶었습니다. 카드의 ? 를 누르면 방법 설명을 볼 수 있습니다. 결과의 "집단별로 나눠 보기"에서 반·성별 같은 집단 변수를 고르면 어떤 분석이든 집단마다 따로 실행해 나란히 비교합니다.</p>
 <div class="grid" id="grid"></div>
 </section>
 
@@ -1474,7 +1477,7 @@ for k in keys:
     for i, (w, c) in enumerate(sorted(cnt.items(), key=lambda kv: -kv[1])[:8], 1):
         print(k, i, w, c, round(dc[w] / n * 100, 1), round(lift(w), 2))
 `};
-function pyCode(a,o){return pyHead(a,a.ps.filter(isCol).flatMap(p=>Array.isArray(o[p.k])?o[p.k]:[o[p.k]]))+(a.id=='corr'?PY.corr(o,0):PY[a.id](o))}
+function pyCode(a,o){return (o.split?`# 집단별로 나눠 보기('${o.split}')를 쓰고 있습니다. 아래 코드는 한 집단 분석입니다.\n# 집단마다 결과를 보려면 df를 읽은 뒤 df = df[df['${o.split}'] == '집단 값'] 처럼 걸러서 실행하세요.\n\n`:'')+pyHead(a,a.ps.filter(isCol).flatMap(p=>Array.isArray(o[p.k])?o[p.k]:[o[p.k]]))+(a.id=='corr'?PY.corr(o,0):PY[a.id](o))}
 function moreHTML(a){
   let code='';
   try{if(D&&!avail(a)){const o=opts[a.id]&&valid(a,opts[a.id])?opts[a.id]:defaults(a);if(a.ps.every(p=>Array.isArray(o[p.k])?o[p.k].length:o[p.k]!=null))code=pyCode(a,o)}}catch(e){code=''}
@@ -1570,6 +1573,28 @@ function pca(o){
       {name:'고유벡터 (성분 계수)',head:['변수',...Array.from({length:m},(_,c)=>`주성분 ${c+1}`)],fmt:['t',...Array(m).fill(4)],rows:v.map((nm,j)=>[nm,...vec.slice(0,m).map(e=>e[j])])}],
     extra:[{name:'행별 성분 점수',head:['행 번호',...Array.from({length:m},(_,c)=>`주성분 ${c+1}`)],fmt:[0,...Array(m).fill(4)],rows:id.map((r,i)=>[r+1,...scores.slice(0,m).map(s=>s[i])])}]}}
 
+/* ---------- 집단별로 나눠 보기: 고른 집단 변수의 값마다 같은 분석을 따로 실행 ---------- */
+function subRun(idx,fn){const keep=D.cols,n=D.n;D.cols=keep.map(c=>({...c,raw:idx.map(i=>c.raw[i]),_m:undefined}));D.n=idx.length;bump();const pr=PR;PR=null;
+  try{return fn()}finally{D.cols=keep;D.n=n;bump();PR=pr}}
+const usedCols=(a,o)=>a.ps.filter(isCol).flatMap(p=>Array.isArray(o[p.k])?o[p.k]:[o[p.k]]).filter(Boolean);
+const splitList=(a,o)=>C_().filter(n=>!usedCols(a,o).includes(n)&&(l=>l>=2&&l<=30)(levels(n).length));
+function combineT(parts,all,key,g){const out=[];(all[key]||[]).forEach((t,ti)=>{const ps=parts.map(p=>({p,t:p.r[key]?.[ti]})).filter(x=>x.t);
+    if(ps.every(x=>JSON.stringify(x.t.head)==JSON.stringify(t.head)))out.push({name:`${t.name} · ${g}별`,head:[g,...t.head],fmt:['t',...t.fmt],rows:[...ps.flatMap(x=>x.t.rows.map(r=>[x.p.l,...r])),...t.rows.map(r=>['전체',...r])]});
+    else{for(const x of ps)out.push({...x.t,name:`${x.t.name} · ${g} = ${x.p.l}`});out.push({...t,name:`${t.name} · 전체`})}});return out}
+function splitRun(a,o){const g=o.split;if(!D.cols.some(c=>c.name==g))throw E(`집단 변수 '${g}'이(가) 이 데이터에 없습니다.`);
+  const G=cats(g),o2=JSON.parse(JSON.stringify({...o,split:''})),parts=[];
+  for(const l of levels(g)){const idx=[];G.forEach((v,i)=>{if(v===l)idx.push(i)});
+    try{const r=subRun(idx,()=>{const r=a.run(JSON.parse(JSON.stringify(o2)));if(!r.views)r.views=r.chart?[V_('d','그래프',()=>r.chart)]:[];r.views=r.views.map(v=>({...v,h:()=>subRun(idx,v.h)}));return r});parts.push({l,n:idx.length,r})}
+    catch(e){parts.push({l,n:idx.length,err:e.message})}}
+  const ok=parts.filter(p=>p.r),bad=parts.filter(p=>p.err);if(!ok.length)throw E(`'${g}'의 어느 집단에서도 분석하지 못했습니다. ${bad[0]?.err||''}`);
+  const all=a.run(JSON.parse(JSON.stringify(o2)));if(!all.views)all.views=all.chart?[V_('d','그래프',()=>all.chart)]:[];
+  const views=all.views.map(v=>V_(v.k,v.l,()=>`<div class=splitg>${ok.map(p=>{const pv=p.r.views.find(x=>x.k==v.k);return `<div class=splitc><h5>${esc(g)} = ${esc(p.l)} <small>${p.n}행</small></h5>${pv?pv.h().replace(/<p class=mut>[\s\S]*?<\/p>/g,''):'<p class=mut>이 집단에서는 그릴 수 없습니다.</p>'}</div>`}).join('')}<div class=splitc><h5>전체 <small>${D.n}행</small></h5>${v.h()}</div></div>`,v.nf));
+  return{lead:`${g}별 ${a.name}: ${ok.length}개 집단으로 나눠 분석했습니다`,figs:[{k:'집단 수',v:String(ok.length)},...ok.slice(0,4).map(p=>({k:`${p.l} 행`,v:String(p.n)}))],
+    text:[...ok.map(p=>`${p.l} (${p.n}행): ${p.r.lead}`),`전체 (${D.n}행): ${all.lead}`],views,
+    tables:combineT(ok,all,'tables',g),extra:all.extra?combineT(ok,all,'extra',g):undefined,
+    notes:[...new Set([...(all.notes||[]),...ok.flatMap(p=>p.r.notes||[])])].concat(bad.map(p=>`${p.l} (${p.n}행)은 분석하지 못했습니다: ${p.err}`),[`'${g}' 값이 빈 행은 집단별 결과에서 빠지고 전체 결과에만 들어갑니다.`,'그래프의 축 범위는 집단마다 따로 정해지므로, 값의 크기는 결과표에서 비교하세요.']).filter(Boolean)}}
+const runA=(a,o)=>o.split?splitRun(a,o):a.run(o);
+
 /* ---------- 화면 ---------- */
 function msg(t,bad){$('#note').textContent=t;if(bad)$('#note').style.color='var(--red)';else $('#note').style.color=''}
 function renderData(){
@@ -1592,8 +1617,8 @@ function avail(a){const N=N_(),G=C_(),R=R_(),O=O_(),T=T_(),gl=G.map(g=>levels(g)
     case'words':return T.length?'':'텍스트형 변수가 없습니다';
     case'wordgrp':return !T.length?'텍스트형 변수가 없습니다':g2?'':'집단으로 나눌 변수가 없습니다'}return''}
 function renderGrid(){$('#grid').innerHTML=GRPS.map(([g,t,d,c])=>`<div class=gh style="--c:var(--${c})"><h3>${t}</h3><span>${d}</span></div>`+A.filter(a=>a.g==g).map(a=>{const no=avail(a);return `<div class=cell><button type=button class=an id="an-${a.id}" data-id=${a.id} style="--c:var(--${a.c})" aria-pressed=${a.id==cur}${no?' disabled':''}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${ICON[a.id]}</svg></span><b>${a.name}</b><span>${no?esc(no):a.sub}</span></button><button type=button class=hb data-help="${a.id}" aria-label="${a.name} 설명 보기">?</button></div>`}).join('')).join('')}
-function renderOpts(a,o){
-  $('#opts').innerHTML=a.ps.map(p=>{
+function renderOpts(a,o){const SL=splitList(a,o);
+  $('#opts').innerHTML=`<label class="fld splitf">집단별로 나눠 보기<select id=p-split data-k=split><option value="">나누지 않음 (전체)</option>${SL.map(n=>`<option${n==o.split?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`+a.ps.map(p=>{
     if(['nums','ranks','ords'].includes(p.t)){const G=[...grpAll(listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y)))].filter(([,ns])=>ns.length>=2);return `<fieldset><legend>${p.l}</legend>${G.length?`<div class=gpick><span>그룹으로 고르기</span>${G.map(([g,ns])=>`<button type=button class=mini data-gk="${p.k}" data-grp="${esc(g)}">${esc(g)} (${ns.length})</button>`).join('')}</div>`:''}<div class=chips>${listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y)).map(n=>`<label class=chip><input type=checkbox data-k="${p.k}" value="${esc(n)}"${o[p.k].includes(n)?' checked':''}>${esc(n)}</label>`).join('')}</div></fieldset>`}
     const L=p.t=='lvl'?levels(o[p.of]):listFor(p.t);
     return `<label class=fld>${p.l}<select id="p-${p.k}" data-k="${p.k}">${L.map(n=>`<option${n==o[p.k]?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}).join('');
@@ -1611,7 +1636,7 @@ function run(){
   $('#helpBox').innerHTML=`<summary>${a.name}: 방법 설명 보기</summary>${helpBody(a)}`;
   try{
     if(typeof jStat=='undefined')throw E('통계 라이브러리를 불러오지 못했습니다. 새로고침해 보세요.');
-    const r=a.run(o);r.a=a;last=r;ran[cur]=JSON.parse(JSON.stringify(o));
+    if(o.split&&!splitList(a,o).includes(o.split))o.split='';const r=runA(a,o);r.a=a;last=r;ran[cur]=JSON.parse(JSON.stringify(o));
     $('#report').innerHTML=`<h3>${esc(r.lead)}</h3><div class=figs>${r.figs.map(x=>`<div><b>${esc(x.v)}</b><span>${esc(x.k)}</span></div>`).join('')}</div>${vizHTML(r,o)}${(r.text||[]).map(t=>`<p>${esc(t)}</p>`).join('')}${r.tables.map(tableHTML).join('')}${r.notes?.length?`<ul class=notes>${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}`;
     $('#rmeta').textContent=`${a.name} · ${D.sample?'예시 데이터':D.name}${log.length?` · 정제 ${log.length}단계 적용`:''}`;
     $('#s2').textContent=`${a.name}, 결과표 ${r.tables.length+(r.extra?.length||0)}개`;msg('');
@@ -1756,7 +1781,7 @@ function go(st){
 
 /* ---------- 여러 파일에 같은 과정 적용 ---------- */
 function recipe(){return{types:{...types},steps:steps.map(x=>({...x})),an:Object.entries(ran).map(([id,o])=>({id,o:JSON.parse(JSON.stringify(o))}))}}
-const optTxt=(a,o)=>a.ps.filter(p=>p.t!='lvl'&&p.t!='std').map(p=>Array.isArray(o[p.k])?o[p.k].join(', '):o[p.k]).join(' / ')+(o.a!=null?` (${o.a} vs ${o.b})`:'');
+const optTxt=(a,o)=>a.ps.filter(p=>p.t!='lvl'&&p.t!='std').map(p=>Array.isArray(o[p.k])?o[p.k].join(', '):o[p.k]).join(' / ')+(o.a!=null?` (${o.a} vs ${o.b})`:'')+(o.split?` · ${o.split}별`:'');
 function stepTxt(x){const m=CM.find(c=>c.id==x.id).name;return `${m}${x.t?` · 대상 ${x.t}`:['zscore','minmax','log'].includes(x.id)?' · 모든 수치형 변수':x.id=='vlab'?' · 라벨이 있는 모든 변수':['gmean','gsum'].includes(x.id)?' · 모든 변수 그룹':' · 문제가 있는 모든 변수'}${x.id=='fixed'?` · 값 '${x.v}'`:''}`}
 function renderBatch(){
   if(!D)return;
@@ -1772,7 +1797,7 @@ function renderBatch(){
 <p class=mut id=bnote aria-live=polite></p><div id=bres>${BR?batchHTML():''}</div>`}
 function runAnalyses(list){return list.map(({id,o})=>{const a=A.find(x=>x.id==id),no=avail(a);if(no)return{a,err:no};
   if(!valid(a,o)){const miss_=a.ps.filter(isCol).flatMap(p=>Array.isArray(o[p.k])?o[p.k]:[o[p.k]]).filter(n=>!D.cols.some(c=>c.name==n));return{a,err:miss_.length?`변수 없음: ${miss_.join(', ')}`:'이 파일에서는 같은 변수·집단으로 분석할 수 없습니다 (유형이나 집단 값이 다름)'}}
-  try{const r=a.run(JSON.parse(JSON.stringify(o)));r.a=a;ran[id]=o;return{a,r}}catch(e){return{a,err:e.message}}})}
+  try{const r=runA(a,JSON.parse(JSON.stringify(o)));r.a=a;ran[id]=o;return{a,r}}catch(e){return{a,err:e.message}}})}
 function applyRecipe(i,rc){return withFile(i,()=>{const notes=[];
   for(const [c,t] of Object.entries(rc.types)){const k=D.cols.find(x=>x.name==c);if(k){k.type=t;k.manual=true;types[c]=t;bump()}else notes.push(`유형 변경 건너뜀: '${c}' 열이 없습니다`)}
   for(const x of rc.steps){if(x.t&&!D.cols.some(c=>c.name==x.t)){notes.push(`${stepTxt(x)}: '${x.t}' 열이 없어 건너뜀`);continue}
@@ -1914,7 +1939,7 @@ function stackSets(idx){stash();const Ds=idx.map(i=>FILES[i].D),names=[],src=new
   let sn=(WB.sc||'').trim()||'시트';while(names.includes(sn))sn+='_';
   const rows=[[sn,...names]];for(const d of Ds){const m=new Map(d.cols.map(c=>[c.name,c]));for(let i=0;i<d.n;i++)rows.push([shortN(d.name),...names.map(n=>m.get(n)?.raw[i]??'')])}
   if(!setData(rows,`${preN(Ds)}${Ds.map(d=>shortN(d.name)).join('+')} 쌓기`,false,false))return null;
-  const ND=FILES[FILES.length-1].D;carry(ND,src);const sc=ND.cols.find(c=>c.name==sn);if(sc){sc.type='cat';sc.manual=true}
+  const ND=FILES[FILES.length-1].D;ND.derived=1;carry(ND,src);const sc=ND.cols.find(c=>c.name==sn);if(sc){sc.type='cat';sc.manual=true}
   activate(FILES.length-1);return `${Ds.length}개 데이터를 위아래로 쌓아 ${ND.n}행짜리 새 데이터를 만들었습니다. 어느 데이터에서 왔는지는 '${sn}' 열에 있어 집단 변수로 쓸 수 있습니다.`}
 const kv=v=>{const s=String(v??'').trim();if(miss(s))return null;const x=toNum(s);return isFinite(x)&&!/^0\d/.test(s)?'#'+x:s.toLowerCase()};
 function joinPlan(a,b,ka,kb){const A_=a.cols.find(c=>c.name==ka),B_=b.cols.find(c=>c.name==kb);if(!A_||!B_)return null;
@@ -1942,7 +1967,7 @@ function cbApply(ci,targets,o){stash();const cb=cbParse(FILES[ci].D);if(!cb)retu
     const s=o.vl?doStep('vlab',''):null,G=grpMap();
     return `${shortN(D.name)} (변수 ${Object.keys(m).length}개${nt?`, 유형 ${nt}개 변경`:''}${s?`, 값 라벨 ${s.n}개`:''}${o.g&&G.size?`, 그룹 ${G.size}개`:''})`}));
   return out}
-function family(d,data){return data.filter(x=>x.d.cols.length>=2&&simCols(x.d,d)>=.8)}
+function family(d,data){return data.filter(x=>!x.d.derived&&x.d.cols.length>=2&&simCols(x.d,d)>=.8)}
 function wbState(){const cbi=fIdx(WB.cb);if(cbi<0)WB.cb=null;const data=FILES.map((F,i)=>({d:F.D,i})).filter(x=>x.i!=cbi);
   let fam=data.some(x=>x.i==act)?family(D,data):[];if(fam.length<2)fam=data.map(x=>family(x.d,data)).sort((a,b)=>b.length-a.length)[0]||[];
   const pairs=[];for(const x of data)for(const y of data)if(x.i<y.i&&simCols(x.d,y.d)<.8){const k=keyGuess(x.d,y.d);if(k.sure)pairs.push({x,y,k})}
