@@ -52,6 +52,13 @@ button.st[aria-current=step] b{text-decoration:underline;text-decoration-thickne
 .sev.fix{background:var(--red)}.sev.check{background:light-dark(#b07800,#ffb400);color:light-dark(#fff,#111)}.sev.info{background:var(--gray)}
 .mini{min-height:36px;padding:3px 10px;font-size:13px;border-width:1px;margin:2px 4px 2px 0}
 .issues td{white-space:normal;vertical-align:top}
+.vt td{white-space:normal;vertical-align:top}.vt td:first-child{min-width:9em}.vt td:nth-child(2){min-width:10em;color:var(--mut);font-size:14px}
+.vt .vmeta{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;font-weight:400}
+.vt .iss{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0}.vt .iss+.iss{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px}
+.vt .ib{display:inline-flex;flex-wrap:wrap;gap:4px}.vt .okm{color:var(--green);font-weight:600;font-size:14px}
+.vt tr.ok td{opacity:.8}.vt.onlyiss tr.ok{display:none}
+.dsiss{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:6px;padding:8px 12px;margin:6px 0 10px;font-size:14px}
+.vthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px;font-size:14px}
 .avail{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px 16px;margin:6px 0 0;padding:0;list-style:none}
 .avail li{display:flex;gap:8px;align-items:flex-start;font-size:15px}
 .avail li i{font-style:normal;font-weight:800;flex:none;width:20px;color:var(--green)}
@@ -1611,7 +1618,14 @@ function profile(){
   const ord={fix:0,check:1,info:2};iss.sort((a,b)=>ord[a.sev]-ord[b.sev]);
   return PR={prof,iss,dup,fix:iss.filter(x=>x.sev=='fix').length,check:iss.filter(x=>x.sev=='check').length}}
 const SEV={fix:'정제 필요',check:'확인 권장',info:'참고'};
-function issuesHTML(P,ttl){return P.iss.length?`<h4>${ttl}</h4><div class=scroll><table class="issues stack"><thead><tr><th>구분</th><th>변수</th><th>내용</th><th>추천 정제</th></tr></thead><tbody>${P.iss.map(x=>`<tr><td><span class="sev ${x.sev}">${SEV[x.sev]}</span></td><td>${esc(x.col)}</td><td>${esc(x.t)}</td><td>${x.m.map(m=>`<button type=button class="mini" data-m="${m}" data-col="${esc(x.col=='(전체 행)'?'':x.col)}">${CM.find(c=>c.id==m).name}</button>`).join('')}</td></tr>`).join('')}</tbody></table></div>`:''}
+let ONLYISS=false;
+/* 변수별 요약 + 발견한 문제를 한 표로: 변수 한 줄에 유형·요약·문제·추천 정제 */
+function issuesHTML(P,ttl){const rk=p=>p.I.length?Math.min(...p.I.map(x=>({fix:0,check:1,info:2})[x.sev])):3;
+  const rows=P.prof.map((p,i)=>({p,i,r:rk(p)})).sort((a,b)=>a.r-b.r||a.i-b.i),ds=P.iss.filter(x=>x.col=='(전체 행)'),nIss=rows.filter(x=>x.p.I.length).length;
+  const btn=(m,col)=>`<button type=button class=mini data-m="${m}" data-col="${esc(col)}">${CM.find(c=>c.id==m).name}</button>`;
+  return `<h4>${ttl}</h4>${ds.map(x=>`<div class=dsiss><span class="sev ${x.sev}">${SEV[x.sev]}</span><b>데이터 전체</b><span>${esc(x.t)}</span>${x.m.map(m=>btn(m,'')).join('')}</div>`).join('')}
+<div class=vthead><span class=mut>${nIss?`변수 ${P.prof.length}개 중 ${nIss}개에 문제가 있어 위쪽에 놓았습니다.`:`변수 ${P.prof.length}개 모두 문제가 없습니다.`}</span>${nIss&&nIss<P.prof.length?`<label class=chip><input type=checkbox data-onlyiss${ONLYISS?' checked':''}>문제 있는 변수만 보기</label>`:''}</div>
+<div class=scroll><table class="vt stack${ONLYISS?' onlyiss':''}"><thead><tr><th>변수</th><th>요약</th><th>문제와 추천 정제</th></tr></thead><tbody>${rows.map(({p})=>`<tr${p.I.length?'':' class=ok'}><td><b>${esc(p.c.name)}</b><small class=vmeta>${TL[p.c.type]}형 · 유효 ${p.ne} · 결측 ${p.ms} · 고유값 ${p.u}</small></td><td>${esc(p.sum)}</td><td>${p.I.length?p.I.map(x=>`<div class=iss><span class="sev ${x.sev}">${SEV[x.sev]}</span><span class=it>${esc(x.t)}</span><span class=ib>${x.m.map(m=>btn(m,p.c.name)).join('')}</span></div>`).join(''):'<span class=okm>✓ 문제 없음</span>'}</td></tr>`).join('')}</tbody></table></div>`}
 const figsHTML=P=>`<div class=figs><div><b>${D.n}</b><span>행</span></div><div><b>${D.cols.length}</b><span>변수</span></div><div><b>${f(sum(P.prof.map(p=>p.ms))/(D.n*D.cols.length)*100,1)}%</b><span>빈 칸 비율</span></div><div><b>${P.dup}</b><span>중복 행</span></div><div><b>${sum(P.prof.map(p=>p.out))}</b><span>이상치</span></div></div>`;
 function verdict(P){return P.fix?`정제가 필요합니다. 꼭 고칠 문제 ${P.fix}건, 확인할 문제 ${P.check}건이 있습니다`:P.check?`바로 분석할 수 있지만 확인할 문제가 ${P.check}건 있습니다`:'문제가 없어 바로 분석할 수 있습니다'}
 function renderExplore(){
@@ -1620,10 +1634,9 @@ function renderExplore(){
   const av=A.map(a=>({a,no:avail(a)}));
   $('#explore').innerHTML=`<div class=verdict><h3>${esc(verdict(P))}</h3></div>
 <div class=figs><div><b>${D.n}</b><span>행</span></div><div><b>${D.cols.length}</b><span>변수 (${typeCount()})</span></div><div><b>${f(msc/cells*100,1)}%</b><span>빈 칸 비율</span></div><div><b>${P.dup}</b><span>중복 행</span></div><div><b>${sum(P.prof.map(p=>p.out))}</b><span>이상치</span></div></div>
-${issuesHTML(P,'발견한 문제')}
+${issuesHTML(P,'변수별 요약과 문제')}
 <h4>분석 가능한 항목 (${av.filter(x=>!x.no).length}/${A.length})</h4>
 ${GRPS.map(([g,t])=>`<p class=avh>${t}</p><ul class=avail>${av.filter(x=>x.a.g==g).map(({a,no})=>no?`<li class=no><i aria-hidden=true>✕</i><span>${a.name}<small>${esc(no)}</small></span></li>`:`<li style="--c:var(--${a.c})"><i aria-hidden=true>✓</i><span><button type=button data-go="${a.id}">${a.name}</button> <button type=button data-help="${a.id}" aria-label="${a.name} 설명" style="border:0;color:var(--mut);font-weight:400">설명</button><small>${a.sub}</small></span></li>`).join('')}</ul>`).join('')}
-<h4>변수별 요약</h4><div class=scroll><table class=stack><thead><tr><th>변수</th><th>유형</th><th class=n>유효</th><th class=n>결측</th><th class=n>고유값</th><th>요약</th><th>상태</th></tr></thead><tbody>${P.prof.map(p=>`<tr><td>${esc(p.c.name)}</td><td>${TL[p.c.type]}형</td><td class=n>${p.ne}</td><td class=n>${p.ms}</td><td class=n>${p.u}</td><td style="white-space:normal">${esc(p.sum)}</td><td>${p.I.length?p.I.map(x=>`<span class="sev ${x.sev}">${SEV[x.sev]}</span>`).join(' '):'좋음'}</td></tr>`).join('')}</tbody></table></div>
 <div class=acts>${P.fix+P.check?'<button type=button class=pri data-step=clean>정제 단계로</button><button type=button data-step=analyze>그대로 분석하기</button>':'<button type=button class=pri data-step=analyze>분석 단계로</button><button type=button data-step=clean>그래도 정제하기</button>'}</div>`;
 }
 
@@ -1822,6 +1835,7 @@ $('#explore').addEventListener('click',e=>{const b=e.target.closest('button');if
   else if(b.dataset.go){cur=b.dataset.go;go('analyze')}
   else if(b.dataset.m){clHi=b.dataset.m;go('clean');$('#clTarget').value=b.dataset.col;renderClean();(clHi=='fixed'?$('#clVal'):$('#cm-'+clHi))?.focus()}});
 $('#clTarget').addEventListener('change',()=>{clHi=null;renderClean()});
+document.addEventListener('change',e=>{if(!e.target.matches('[data-onlyiss]'))return;ONLYISS=e.target.checked;document.querySelectorAll('table.vt').forEach(t=>t.classList.toggle('onlyiss',ONLYISS));document.querySelectorAll('[data-onlyiss]').forEach(c=>c.checked=ONLYISS)});
 $('#clIss').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;clHi=b.dataset.m;$('#clTarget').value=b.dataset.col;renderClean();(clHi=='fixed'?$('#clVal'):$('#cm-'+clHi))?.focus()});
 $('#clVal').addEventListener('input',()=>renderClean());
 $('#cgrid').addEventListener('click',e=>{const b=e.target.closest('[data-cm]');if(b&&!b.disabled)applyClean(b.dataset.cm)});
