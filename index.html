@@ -57,6 +57,15 @@ button.st[aria-current=step] b{text-decoration:underline;text-decoration-thickne
 .mini{min-height:36px;padding:3px 10px;font-size:13px;border-width:1px;margin:2px 4px 2px 0}
 .issues td{white-space:normal;vertical-align:top}
 .vt td{white-space:normal;vertical-align:top}.vt td:first-child{min-width:9em}.vt td:nth-child(2){min-width:10em;color:var(--mut);font-size:14px}
+.vt .vdesc{display:block;font-size:13px;color:var(--ink);margin-top:2px;font-weight:400}
+.gpick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 8px}.gpick span{font-size:13px;color:var(--mut)}
+.wbbox{border:2px solid var(--line);border-left:5px solid var(--teal);border-radius:10px;margin:12px 0;background:var(--bg)}
+.wbbox>summary{cursor:pointer;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-height:44px;box-sizing:border-box}
+.wbbox>summary span{font-size:13px;color:var(--mut)}
+.wbsec{border-top:1px solid var(--line);padding:10px 14px 14px}.wbsec h4{margin:0 0 4px}.wbsec>p{margin:0 0 8px;font-size:14px}
+.wbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}.wbg .fld select,.wbsec .fld select,.wbsec .fld input{width:100%}
+.wbsec .fld{display:grid;gap:4px;margin-bottom:8px}.wbsec .fld input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;box-sizing:border-box}
+.wbp{font-size:14px}#wbNote{margin:0;padding:0 14px 10px}#wbNote:empty{display:none}
 .vt .vmeta{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;font-weight:400}
 .vt .iss{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0}.vt .iss+.iss{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px}
 .vt .ib{display:inline-flex;flex-wrap:wrap;gap:4px}.vt .okm{color:var(--green);font-weight:600;font-size:14px}
@@ -184,7 +193,9 @@ table.mx td{text-align:center}
 .vz button{min-height:36px;padding:4px 13px;border:2px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
 .vz button:hover{border-color:var(--mut)}
 .vz button[aria-pressed=true]{border-color:var(--c,var(--ink));background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--bg));font-weight:700}
-.vzh{margin-top:22px}
+.vzh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:22px}.vzh h4{margin:0}
+.vz .vzf,.vzh .vzf{min-height:32px;padding:3px 11px;border:2px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.vzf[aria-pressed=true]{border-color:var(--c,var(--ink));background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--bg));font-weight:700}.vzf:disabled{opacity:.45;cursor:not-allowed}
 .vzc{margin-top:-6px;gap:8px 16px}.vzc label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.vzc input[type=range]{width:110px;accent-color:var(--c,var(--ink))}.vzc output{min-width:3.2em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .vz button:disabled{opacity:.45;cursor:not-allowed}
 #vzOut{overflow-x:auto}#vzOut .ch{max-width:calc(100% * min(1,var(--vw,1)))}#vzOut .mr{min-height:calc(30px * var(--vh,1))}#vzOut .svg{margin-bottom:4px}
@@ -224,6 +235,7 @@ footer .in{max-width:1240px;margin:auto}
 <div class="row">
 <label class="btn pri" for="file">파일 열기 (여러 개 가능)<input id="file" type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.xls"></label>
 <button id="sample" type="button">예시 데이터</button>
+<button id="sampleWB" type="button">예시 통합 문서 (여러 시트)</button>
 </div>
 <div id="drop">CSV · TSV · Excel(.xlsx) 파일을 여기에 끌어다 놓으세요. 여러 파일을 한꺼번에 놓아도 됩니다.<br>첫 행은 변수 이름이어야 합니다.</div>
 <details id="pasteBox"><summary>엑셀이나 표에서 복사해 붙여넣기</summary>
@@ -232,6 +244,7 @@ footer .in{max-width:1240px;margin:auto}
 </details>
 <p class="mut" id="dnote" aria-live="polite"></p>
 <div id="files"></div>
+<div id="wb"></div>
 <div id="dinfo"></div>
 <div class="mut">변수 유형은 수치(측정값), 범주(이름·구분), 서열(순서가 있는 단계), 텍스트(자유 응답) 네 가지이며, 누를 때마다 바뀝니다. 미리보기에서 노란 칸은 빈 값, 빨간 칸은 숫자가 아닌 값입니다.</div>
 <div class="types" id="types"></div>
@@ -342,8 +355,8 @@ function activate(i){stash();load(i);last=null;PR=null;clHi=null;
   renderFiles();renderData();go(step=='analyze'?'analyze':'explore')}
 function withFile(i,fn){const prev=act;stash();load(i);PR=null;try{return fn()}finally{stash();load(prev);PR=null}}
 function renderFiles(){
-  $('#files').innerHTML=FILES.length>1?`<div class=fl role=list aria-label="불러온 파일">${FILES.map((F,i)=>`<div class=fi role=listitem><button type=button class=fsel data-f=${i} aria-current=${i==act}><b>${esc(F.D.name)}</b><span>${F.D.n}행 · ${F.D.cols.length}개 변수${(i==act?log:F.log).length?` · 정제 ${(i==act?log:F.log).length}단계`:''}</span></button><button type=button class=fx2 data-x=${i} aria-label="${esc(F.D.name)} 닫기">✕</button></div>`).join('')}</div>`:'';
-  if(step=='analyze')renderBatch()}
+  $('#files').innerHTML=FILES.length>1?`<div class=fl role=list aria-label="불러온 파일">${FILES.map((F,i)=>`<div class=fi role=listitem><button type=button class=fsel data-f=${i} aria-current=${i==act}><b>${esc(F.D.name)}</b><span>${F.D.n}행 · ${F.D.cols.length}개 변수${(i==act?log:F.log).length?` · 정제 ${(i==act?log:F.log).length}단계`:''}${F.D===WB.cb?' · 코드북':F.D.meta?' · 코드북 적용':''}</span></button><button type=button class=fx2 data-x=${i} aria-label="${esc(F.D.name)} 닫기">✕</button></div>`).join('')}</div>`:'';
+  renderWB();if(step=='analyze')renderBatch()}
 const SCALES=[['매우 그렇지 않다','그렇지 않다','보통이다','그렇다','매우 그렇다'],['전혀 그렇지 않다','그렇지 않다','보통이다','그렇다','매우 그렇다'],['매우 불만족','불만족','보통','만족','매우 만족'],['매우 나쁨','나쁨','보통','좋음','매우 좋음'],['매우 낮음','낮음','보통','높음','매우 높음'],['하','중하','중','중상','상'],['저','중','고'],['초졸','중졸','고졸','대졸','대학원졸'],['초등학교','중학교','고등학교','대학교','대학원'],['전혀 안 함','가끔','자주','항상'],['very low','low','medium','high','very high'],['strongly disagree','disagree','neutral','agree','strongly agree'],['never','rarely','sometimes','often','always']];
 function scaleOf(vals){const u=[...new Set(vals)];if(u.length<2)return null;for(const sc of SCALES)if(u.every(v=>sc.includes(v)))return sc.filter(v=>u.includes(v));return null}
 function detect(raw){const ne=raw.filter(v=>!miss(v)),nn=ne.filter(v=>!isNaN(toNum(v))),u=new Set(ne).size;if(!ne.length)return'cat';
@@ -357,7 +370,7 @@ let VER=0;const bump=()=>{VER++};
 const memo=(c,k,f)=>{const m=c._m&&c._m.v==VER?c._m:(c._m={v:VER});return k in m?m[k]:(m[k]=f())};
 const nums=n=>{const c=col(n);return memo(c,'num',()=>c.raw.map(toNum))};
 const cats=n=>{const c=col(n);return memo(c,'cat',()=>c.raw.map(v=>miss(v)?null:v))};
-const levels=n=>{if(!n)return[];const c=col(n);return [...memo(c,'lv'+c.type,()=>{const v=[...new Set(cats(n).filter(x=>x!=null))];if(c.type=='ord'){const sc=scaleOf(v);if(sc)return sc}return v.sort(natural)})]};
+const levels=n=>{if(!n)return[];const c=col(n);return [...memo(c,'lv'+c.type,()=>{const v=[...new Set(cats(n).filter(x=>x!=null))];if(c.order){const s=new Set(v);return[...c.order.filter(x=>s.has(x)),...v.filter(x=>!c.order.includes(x)).sort(natural)]}if(c.type=='ord'){const sc=scaleOf(v);if(sc)return sc}return v.sort(natural)})]};
 const byT=(...t)=>D.cols.filter(c=>t.includes(c.type)).map(c=>c.name);
 const O_=()=>byT('ord'),R_=()=>byT('ord','num'),T_=()=>byT('txt');
 function rankv(n){const c=col(n);if(c.type!='ord')return nums(n);const L=levels(n);return c.raw.map(v=>{const i=L.indexOf(v);return i<0?NaN:i+1})}
@@ -542,14 +555,15 @@ function pairScatter(v,X,R,rs){const pr=[];for(let i=0;i<v.length;i++)for(let j=
   return `<div class="hg w">${pr.slice(0,15).map(([i,j])=>{const a=[],b=[];X[i].forEach((x,t)=>{if(isFinite(x)&&isFinite(X[j][t])){a.push(x);b.push(X[j][t])}});return `<div>${a.length?scat2(a,b,null,v[i],v[j],null,null,`${trunc(v[i],10)} × ${trunc(v[j],10)}, ${rs} = ${f(R[i][j])}`):''}</div>`}).join('')}</div>${pr.length>15?`<p class=mut>변수 쌍이 ${pr.length}개라 앞의 15개만 그렸습니다.</p>`:''}`}
 const V_=(k,l,h,nf)=>({k,l,h,nf});
 const grpViews=(first,items,c)=>[first,V_('box','상자그림',()=>distChart(items,'box',1,c)),V_('violin','바이올린',()=>distChart(items,'violin',1,c)),V_('strip','점 그래프',()=>distChart(items,'strip',1,c))];
-const vzState=o=>({flip:!!o.flip,w:o.vs?.w||1,h:o.vs?.h||1});
-function vizOut(r,k,o){const vs=r.views,st=vzState(o||{});FL=st.flip;VS={w:st.w,h:st.h};
-  const one=v=>{try{return v.h()}catch(e){return `<p class=err>그래프를 그리지 못했습니다: ${esc(e.message)}</p>`}};
-  let h;try{h=k=='all'?vs.map(v=>`<h4 class=vzh>${esc(v.l)}</h4>`+one(v)).join(''):one(vs.find(v=>v.k==k))}finally{FL=false;VS={w:1,h:1}}
+const vzState=o=>({flips:o.flips||{},w:o.vs?.w||1,h:o.vs?.h||1});   // flips: 그래프(종류)마다 따로 가로·세로 바꾸기
+const flipBtn=(v,on,full)=>`<button type=button class=vzf data-flipk="${v.k}" aria-pressed=${!!on}${v.nf?' disabled title="이 그래프는 방향이 없습니다"':''}>⇄ ${full?'가로·세로 바꾸기':'가로·세로'}</button>`;
+function vizOut(r,k,o){const vs=r.views,st=vzState(o||{});VS={w:st.w,h:st.h};
+  const one=v=>{FL=!v.nf&&!!st.flips[v.k];try{return v.h()}catch(e){return `<p class=err>그래프를 그리지 못했습니다: ${esc(e.message)}</p>`}};
+  let h;try{h=k=='all'?vs.map(v=>`<div class=vzh><h4>${esc(v.l)}</h4>${flipBtn(v,st.flips[v.k])}</div>`+one(v)).join(''):one(vs.find(v=>v.k==k))}finally{FL=false;VS={w:1,h:1}}
   // SVG는 viewBox 크기대로 그리고(글자 크기 유지), 넓히면 가로 스크롤
   return h.replace(/<svg (class="?svg[^>]*?viewBox="0 0 ([\d.]+) [\d.]+")/g,(m0,rest,w)=>`<svg style="width:${Math.round(+w*1.25)}px;max-width:${st.w>1?'none':'100%'}" ${rest}`)}
 function vizCtl(r,k,o){const st=vzState(o),v=r.views.find(x=>x.k==k),nf=k!='all'&&v?.nf;
-  return `<div class="vz vzc"><button type=button data-flip aria-pressed=${st.flip}${nf?' disabled title="이 그래프는 방향이 없습니다"':''}>⇄ 가로·세로 바꾸기</button><label>가로 크기 <input type=range data-vs=w min=50 max=250 step=10 value=${Math.round(st.w*100)}><output>${Math.round(st.w*100)}%</output></label><label>세로 크기 <input type=range data-vs=h min=50 max=250 step=10 value=${Math.round(st.h*100)}><output>${Math.round(st.h*100)}%</output></label><button type=button data-vsreset>원래 크기</button></div>`}
+  return `<div class="vz vzc">${k=='all'?'<span class=mut>방향은 그래프마다 제목 옆 버튼으로 바꿉니다.</span>':v?flipBtn(v,st.flips[k],1):''}<label>가로 크기 <input type=range data-vs=w min=50 max=250 step=10 value=${Math.round(st.w*100)}><output>${Math.round(st.w*100)}%</output></label><label>세로 크기 <input type=range data-vs=h min=50 max=250 step=10 value=${Math.round(st.h*100)}><output>${Math.round(st.h*100)}%</output></label><button type=button data-vsreset>원래 크기</button></div>`}
 function vizHTML(r,o){if(!r.views)r.views=r.chart?[V_('d','그래프',()=>r.chart)]:[];const vs=r.views;if(!vs.length)return '';
   const k=o.viz=='all'&&vs.length>1?'all':(vs.find(v=>v.k==o.viz)||vs[0]).k;
   return `${vs.length>1?`<div class=vz role=group aria-label="그래프 종류"><span>그래프</span>${vs.map(v=>`<button type=button data-viz="${v.k}" aria-pressed=${v.k==k}>${esc(v.l)}</button>`).join('')}<button type=button data-viz=all aria-pressed=${k=='all'}>모두 보기</button></div>`:''}<div id=vzCtl>${vizCtl(r,k,o)}</div><div id=vzOut style="--vw:${vzState(o).w};--vh:${vzState(o).h}">${vizOut(r,k,o)}</div>`}
@@ -1580,7 +1594,7 @@ function avail(a){const N=N_(),G=C_(),R=R_(),O=O_(),T=T_(),gl=G.map(g=>levels(g)
 function renderGrid(){$('#grid').innerHTML=GRPS.map(([g,t,d,c])=>`<div class=gh style="--c:var(--${c})"><h3>${t}</h3><span>${d}</span></div>`+A.filter(a=>a.g==g).map(a=>{const no=avail(a);return `<div class=cell><button type=button class=an id="an-${a.id}" data-id=${a.id} style="--c:var(--${a.c})" aria-pressed=${a.id==cur}${no?' disabled':''}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${ICON[a.id]}</svg></span><b>${a.name}</b><span>${no?esc(no):a.sub}</span></button><button type=button class=hb data-help="${a.id}" aria-label="${a.name} 설명 보기">?</button></div>`}).join('')).join('')}
 function renderOpts(a,o){
   $('#opts').innerHTML=a.ps.map(p=>{
-    if(['nums','ranks','ords'].includes(p.t))return `<fieldset><legend>${p.l}</legend><div class=chips>${listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y)).map(n=>`<label class=chip><input type=checkbox data-k="${p.k}" value="${esc(n)}"${o[p.k].includes(n)?' checked':''}>${esc(n)}</label>`).join('')}</div></fieldset>`;
+    if(['nums','ranks','ords'].includes(p.t)){const G=[...grpAll(listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y)))].filter(([,ns])=>ns.length>=2);return `<fieldset><legend>${p.l}</legend>${G.length?`<div class=gpick><span>그룹으로 고르기</span>${G.map(([g,ns])=>`<button type=button class=mini data-gk="${p.k}" data-grp="${esc(g)}">${esc(g)} (${ns.length})</button>`).join('')}</div>`:''}<div class=chips>${listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y)).map(n=>`<label class=chip><input type=checkbox data-k="${p.k}" value="${esc(n)}"${o[p.k].includes(n)?' checked':''}>${esc(n)}</label>`).join('')}</div></fieldset>`}
     const L=p.t=='lvl'?levels(o[p.of]):listFor(p.t);
     return `<label class=fld>${p.l}<select id="p-${p.k}" data-k="${p.k}">${L.map(n=>`<option${n==o[p.k]?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}).join('');
 }
@@ -1616,7 +1630,7 @@ function profile(){
     else{const cnt=new Map();for(const v of ne)cnt.set(v,(cnt.get(v)||0)+1);
       const g=new Map();for(const v of cnt.keys()){const k=v.toLowerCase().replace(/\s+/g,' ');if(!g.has(k))g.set(k,[]);g.get(k).push(v)}
       p.vari=[...g.values()].filter(a=>a.length>1);
-      const nb=ne.filter(v=>isNaN(toNum(v)));p.numish=ne.length>0&&u>2&&nb.length>0&&ne.filter(v=>!isNaN(numx(v))).length/ne.length>=.8;if(p.numish)p.bad=nb;
+      const nb=ne.filter(v=>isNaN(toNum(v)));p.numish=ne.length>0&&u>2&&nb.length>0&&nb.length<ne.length&&ne.filter(v=>!isNaN(numx(v))).length/ne.length>=.8;if(p.numish)p.bad=nb;
       p.sum=c.type=='ord'?'순서: '+levels(c.name).map(v=>`${v} ${cnt.get(v)||0}`).join(' < '):[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([v,n])=>`${v} ${n}`).join(', ')+(cnt.size>3?` 외 ${cnt.size-3}개`:'')}
     const I=[],ex=a=>a.slice(0,2).map(v=>`"${v}"`).join(', ');
     if(ms)I.push({sev:'fix',t:`결측값 ${ms}개 (${f(ms/D.n*100,1)}%)`,m:c.type=='num'?['dropna','median','mean','fixed']:c.type=='txt'?['dropna','fixed']:['dropna','mode','fixed']});
@@ -1625,10 +1639,12 @@ function profile(){
     if(p.out)I.push({sev:'check',t:`이상치 ${p.out}개 (사분위범위 1.5배 밖)`,m:['winsor','outdrop']});
     if(u<=1)I.push({sev:'info',t:'값이 하나뿐이라 분석에 쓸 수 없습니다',m:['dropcol']});
     else if(c.type=='cat'&&u==ne.length&&ne.length>20&&!p.numish)I.push({sev:'info',t:'모든 값이 달라 식별자(ID)로 보입니다',m:['dropcol']});
+    const vl=D.meta?.v?.[c.name]?.vl;if(vl&&(c.type=='cat'||c.type=='ord')){const cs_=new Set(vl.flatMap(([a])=>[a,'#'+toNum(a)]));if(ne.some(v=>cs_.has(v)||cs_.has('#'+toNum(v))))I.push({sev:'info',t:`코드북 값 라벨 있음 (${vl.slice(0,3).map(x=>x.join('=')).join(', ')}${vl.length>3?' …':''})`,m:['vlab']})}
     p.I=I;return p});
   const seen=new Set();let dup=0;for(let i=0;i<D.n;i++){const k=D.cols.map(c=>c.raw[i]).join('\u0001');if(seen.has(k))dup++;else seen.add(k)}
   const iss=prof.flatMap(p=>p.I.map(x=>({...x,col:p.c.name})));
   if(dup)iss.push({sev:'check',col:'(전체 행)',t:`완전히 같은 행 ${dup}개`,m:['dedup']});
+  {const G=[...grpMap()].filter(([g])=>!D.cols.some(c=>c.name==`${g} 평균`||c.name==`${g} 합계`));if(G.length)iss.push({sev:'info',col:'(전체 행)',t:`변수 그룹 ${G.length}개: ${G.map(([g,a])=>`${g} ${a.length}문항`).join(', ')}. 그룹 점수를 만들 수 있습니다`,m:['gmean','gsum']})}
   const ord={fix:0,check:1,info:2};iss.sort((a,b)=>ord[a.sev]-ord[b.sev]);
   return PR={prof,iss,dup,fix:iss.filter(x=>x.sev=='fix').length,check:iss.filter(x=>x.sev=='check').length}}
 const SEV={fix:'정제 필요',check:'확인 권장',info:'참고'};
@@ -1639,7 +1655,7 @@ function issuesHTML(P,ttl){const rk=p=>p.I.length?Math.min(...p.I.map(x=>({fix:0
   const btn=(m,col)=>`<button type=button class=mini data-m="${m}" data-col="${esc(col)}">${CM.find(c=>c.id==m).name}</button>`;
   return `<h4>${ttl}</h4>${ds.map(x=>`<div class=dsiss><span class="sev ${x.sev}">${SEV[x.sev]}</span><b>데이터 전체</b><span>${esc(x.t)}</span>${x.m.map(m=>btn(m,'')).join('')}</div>`).join('')}
 <div class=vthead><span class=mut>${nIss?`변수 ${P.prof.length}개 중 ${nIss}개에 문제가 있어 위쪽에 놓았습니다.`:`변수 ${P.prof.length}개 모두 문제가 없습니다.`}</span>${nIss&&nIss<P.prof.length?`<label class=chip><input type=checkbox data-onlyiss${ONLYISS?' checked':''}>문제 있는 변수만 보기</label>`:''}</div>
-<div class=scroll><table class="vt stack${ONLYISS?' onlyiss':''}"><thead><tr><th>변수</th><th>요약</th><th>문제와 추천 정제</th></tr></thead><tbody>${rows.map(({p})=>`<tr${p.I.length?'':' class=ok'}><td><b>${esc(p.c.name)}</b><small class=vmeta>${TL[p.c.type]}형 · 유효 ${p.ne} · 결측 ${p.ms} · 고유값 ${p.u}</small></td><td>${esc(p.sum)}</td><td>${p.I.length?p.I.map(x=>`<div class=iss><span class="sev ${x.sev}">${SEV[x.sev]}</span><span class=it>${esc(x.t)}</span><span class=ib>${x.m.map(m=>btn(m,p.c.name)).join('')}</span></div>`).join(''):'<span class=okm>✓ 문제 없음</span>'}</td></tr>`).join('')}</tbody></table></div>`}
+<div class=scroll><table class="vt stack${ONLYISS?' onlyiss':''}"><thead><tr><th>변수</th><th>요약</th><th>문제와 추천 정제</th></tr></thead><tbody>${rows.map(({p})=>`<tr${p.I.length?'':' class=ok'}><td><b>${esc(p.c.name)}</b>${D.meta?.v?.[p.c.name]?.l?`<small class=vdesc>${esc(D.meta.v[p.c.name].l)}</small>`:''}<small class=vmeta>${TL[p.c.type]}형${D.meta?.v?.[p.c.name]?.g?` · 그룹 ${esc(D.meta.v[p.c.name].g)}`:''} · 유효 ${p.ne} · 결측 ${p.ms} · 고유값 ${p.u}</small></td><td>${esc(p.sum)}</td><td>${p.I.length?p.I.map(x=>`<div class=iss><span class="sev ${x.sev}">${SEV[x.sev]}</span><span class=it>${esc(x.t)}</span><span class=ib>${x.m.map(m=>btn(m,p.c.name)).join('')}</span></div>`).join(''):'<span class=okm>✓ 문제 없음</span>'}</td></tr>`).join('')}</tbody></table></div>`}
 const figsHTML=P=>`<div class=figs><div><b>${D.n}</b><span>행</span></div><div><b>${D.cols.length}</b><span>변수</span></div><div><b>${f(sum(P.prof.map(p=>p.ms))/(D.n*D.cols.length)*100,1)}%</b><span>빈 칸 비율</span></div><div><b>${P.dup}</b><span>중복 행</span></div><div><b>${sum(P.prof.map(p=>p.out))}</b><span>이상치</span></div></div>`;
 function verdict(P){return P.fix?`정제가 필요합니다. 꼭 고칠 문제 ${P.fix}건, 확인할 문제 ${P.check}건이 있습니다`:P.check?`바로 분석할 수 있지만 확인할 문제가 ${P.check}건 있습니다`:'문제가 없어 바로 분석할 수 있습니다'}
 function renderExplore(){
@@ -1669,6 +1685,9 @@ const CM=[
  {id:'zscore',name:'표준화 (z점수)',sub:'(x − 평균) ÷ 표준편차, 수치형',ic:'<path d="M3 26c6 0 7-18 13-18s7 18 13 18"/><path d="M16 8v18M3 29h26"/>'},
  {id:'minmax',name:'최소최대 정규화',sub:'(x − 최솟값) ÷ 범위, 0~1로',ic:'<path d="M5 6h22M5 26h22"/><path d="M10 22l6-12 6 7"/>'},
  {id:'log',name:'로그 변환',sub:'ln(x), 0이 있으면 ln(x+1)',ic:'<path d="M4 27c4-14 9-19 24-21"/><path d="M4 27h24"/>'},
+ {id:'vlab',name:'값 라벨 붙이기',sub:'코드(1, 2…)를 코드북의 라벨로',ic:'<path d="M4 15V5h10l14 14-9 9z"/><circle cx="9.5" cy="10.5" r="2"/>'},
+ {id:'gmean',name:'그룹 평균 점수',sub:'변수 그룹마다 문항 평균 열 추가',ic:'<path d="M4 7h7M4 16h7M4 25h7"/><path d="M11 7l6 9-6 9M11 16h6"/><rect x="19" y="11" width="10" height="10" rx="2"/>'},
+ {id:'gsum',name:'그룹 합계 점수',sub:'변수 그룹마다 문항 합계 열 추가',ic:'<path d="M24 6H8l9 10-9 10h16"/>'},
  {id:'dropcol',name:'불필요한 열 제외',sub:'값이 하나뿐인 열, ID 열',ic:'<rect x="11" y="4" width="10" height="24" rx="2"/><path d="M5 16h22" stroke-width="3.5"/>'}];
 const fmtv=v=>String(+(+v).toFixed(4));
 function op(id,t,dry,fv){
@@ -1688,8 +1707,16 @@ function op(id,t,dry,fv){
       else if(id=='minmax'){const a=amin(fx),b=amax(fx);if(!(b>a))continue;fn=v=>(v-a)/(b-a);parts.push(`${c.name} (최솟값 ${fmtv(a)}, 최댓값 ${fmtv(b)})`)}
       else{const a=amin(fx);if(a<0){parts.push(`${c.name}는 음수가 있어 건너뜀`);continue}const ad=a==0?1:0;fn=v=>Math.log(v+ad);parts.push(`${c.name} ${ad?'ln(x+1)':'ln(x)'}`)}
       n+=fx.length;if(!dry)c.raw=c.raw.map((r,i)=>isFinite(x[i])?String(+fn(x[i]).toPrecision(12)):r)}}
+  else if(id=='vlab'){for(const c of cs(c=>(c.type=='cat'||c.type=='ord')&&D.meta?.v?.[c.name]?.vl)){const vl=D.meta.v[c.name].vl,mp=new Map();for(const[a,b]of vl){mp.set(a,b);const x=toNum(a);if(isFinite(x))mp.set('#'+x,b)}
+      let k=0;c.raw.forEach((r,i)=>{if(miss(r))return;const s=String(r).trim(),x=toNum(s),lb=mp.get(s)??(isFinite(x)?mp.get('#'+x):undefined);if(lb!=null&&lb!==s){k++;if(!dry)c.raw[i]=lb}});
+      if(k){n+=k;parts.push(`${c.name} ${k}개`);if(!dry){c.order=vl.map(x=>x[1]);c.manual=true}}}}
+  else if(id=='gmean'||id=='gsum'){for(const[g,ns]of grpMap()){if(t&&!ns.includes(t))continue;const nm=`${g} ${id=='gmean'?'평균':'합계'}`;if(D.cols.some(c=>c.name==nm))continue;const V=ns.map(itemVals);
+      const raw=Array.from({length:D.n},(_,i)=>{const x=V.map(a=>a[i]).filter(isFinite);return(id=='gsum'?x.length<ns.length:!x.length)?'':fmtv(id=='gmean'?mean(x):sum(x))});
+      if(!raw.some(v=>v!==''))continue;n++;parts.push(`${nm} = ${ns.join(', ')}`);
+      if(!dry){D.cols.push({name:nm,raw,type:'num',manual:true});D.meta.v[nm]={l:`${g} 문항 ${ns.length}개의 ${id=='gmean'?'평균 (빈 문항은 빼고 평균)':'합계 (빈 문항이 있으면 빈 값)'}`}}}}
   else if(id=='dropcol'){const dc=t?D.cols.filter(c=>c.name==t):cs((c,p)=>p.I.some(x=>x.m.includes('dropcol')));n=dc.length;if(n>=D.cols.length)n=0;else if(!dry&&n)D.cols=D.cols.filter(c=>!dc.includes(c));parts.push(dc.map(c=>c.name).join(', '))}
   if(rm&&!dry&&rm.size){for(const c of D.cols)c.raw=c.raw.filter((_,i)=>!rm.has(i));D.n-=rm.size}
+  if(id=='gmean'||id=='gsum')return{n,txt:`${CM.find(c=>c.id==id).name}: ${n}개 열 추가 (${parts.join('; ')})${t?` · 대상 ${t}`:''}`};
   const unit=['dropna','dedup','outdrop'].includes(id)?'행':id=='dropcol'?'열':'값';
   const txt=`${CM.find(c=>c.id==id).name}: ${n}개 ${unit}${id=='dropcol'?` 제외 (${parts.join('')})`:['dropna','dedup','outdrop'].includes(id)?` 삭제${parts.length?` (${parts.join(', ')})`:''}`:` 변경 (${parts.join(', ')})`}${t?` · 대상 ${t}`:''}`;
   return{n,txt}}
@@ -1710,7 +1737,7 @@ function renderClean(){
   $('#clHead').innerHTML=`<h3>${esc(P.fix+P.check?`남은 문제: 꼭 고칠 것 ${P.fix}건, 확인할 것 ${P.check}건`:'남은 문제가 없습니다')}</h3>`;
   $('#clIss').innerHTML=figsHTML(P)+issuesHTML(P,log.length?'탐색 결과 (지금까지 정제 반영)':'탐색 결과')+'<h4 style="margin-top:22px">정제 방법</h4><p class=mut style="margin-top:0">문제 옆 버튼을 누르면 그 변수와 방법이 바로 선택됩니다.</p>';
   const rec=new Set(P.iss.filter(x=>!t||x.col==t||x.col=='(전체 행)').flatMap(x=>x.m));
-  $('#cgrid').innerHTML=CM.map(m=>{const r=op(m.id,t,true,$('#clVal').value);return `<button type=button class="an${rec.has(m.id)?' rec':''}" id="cm-${m.id}" data-cm="${m.id}" style="--c:var(--${clHi==m.id?'red':'violet'})"${r.n?'':' disabled'}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${m.ic}</svg></span><b>${m.name}</b><span>${r.n?`${m.sub} · ${r.n}건 해당`:m.id=='fixed'&&!$('#clVal').value.trim()?'위 칸에 채울 값을 먼저 입력하세요':m.id=='fixed'?'해당 없음 (수치형 변수에는 숫자만 넣을 수 있어요)':'해당 없음'}</span>${rec.has(m.id)&&(r.n||m.id=='fixed')?'<span class=tag>추천</span>':''}</button>`}).join('');
+  $('#cgrid').innerHTML=CM.filter(m=>D.meta||!['vlab','gmean','gsum'].includes(m.id)).map(m=>{const r=op(m.id,t,true,$('#clVal').value);return `<button type=button class="an${rec.has(m.id)?' rec':''}" id="cm-${m.id}" data-cm="${m.id}" style="--c:var(--${clHi==m.id?'red':'violet'})"${r.n?'':' disabled'}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${m.ic}</svg></span><b>${m.name}</b><span>${r.n?`${m.sub} · ${r.n}건 해당`:m.id=='fixed'&&!$('#clVal').value.trim()?'위 칸에 채울 값을 먼저 입력하세요':m.id=='fixed'?'해당 없음 (수치형 변수에는 숫자만 넣을 수 있어요)':'해당 없음'}</span>${rec.has(m.id)&&(r.n||m.id=='fixed')?'<span class=tag>추천</span>':''}</button>`}).join('');
   const grew=log.length>(renderClean.n??log.length);renderClean.n=log.length;
   $('#clogBox').classList.toggle('empty',!log.length);$('#clogN').textContent=log.length?`${log.length}단계 적용됨`:'적용 전';
   $('#clog').innerHTML=log.length?log.map((l,i)=>{const k=l.indexOf(':');return `<li${grew&&i==log.length-1?' class=flash':''}><b>${esc(k>0?l.slice(0,k):l)}</b>${k>0?`<span>${esc(l.slice(k+1).trim())}</span>`:''}</li>`}).join(''):'<li class=none>아직 적용한 정제가 없습니다. 원본 데이터로 분석합니다.</li>';
@@ -1730,7 +1757,7 @@ function go(st){
 /* ---------- 여러 파일에 같은 과정 적용 ---------- */
 function recipe(){return{types:{...types},steps:steps.map(x=>({...x})),an:Object.entries(ran).map(([id,o])=>({id,o:JSON.parse(JSON.stringify(o))}))}}
 const optTxt=(a,o)=>a.ps.filter(p=>p.t!='lvl'&&p.t!='std').map(p=>Array.isArray(o[p.k])?o[p.k].join(', '):o[p.k]).join(' / ')+(o.a!=null?` (${o.a} vs ${o.b})`:'');
-function stepTxt(x){const m=CM.find(c=>c.id==x.id).name;return `${m}${x.t?` · 대상 ${x.t}`:['zscore','minmax','log'].includes(x.id)?' · 모든 수치형 변수':' · 문제가 있는 모든 변수'}${x.id=='fixed'?` · 값 '${x.v}'`:''}`}
+function stepTxt(x){const m=CM.find(c=>c.id==x.id).name;return `${m}${x.t?` · 대상 ${x.t}`:['zscore','minmax','log'].includes(x.id)?' · 모든 수치형 변수':x.id=='vlab'?' · 라벨이 있는 모든 변수':['gmean','gsum'].includes(x.id)?' · 모든 변수 그룹':' · 문제가 있는 모든 변수'}${x.id=='fixed'?` · 값 '${x.v}'`:''}`}
 function renderBatch(){
   if(!D)return;
   if(FILES.length<2){$('#batch').innerHTML='<p class=mut>파일을 2개 이상 불러오면, 지금 파일에 적용한 유형 변경·정제 단계·분석을 다른 파일에 똑같이 적용하고 결과를 한 번에 비교할 수 있습니다. 같은 형식(같은 변수 이름)의 파일일 때 잘 맞습니다.</p>';return}
@@ -1739,7 +1766,7 @@ function renderBatch(){
 <h4>유형 변경</h4>${Object.keys(rc.types).length?`<ol class=recipe>${Object.entries(rc.types).map(([c,t])=>`<li>${esc(c)} → ${TL[t]}형</li>`).join('')}</ol>`:'<p class=mut>직접 바꾼 유형 없음 (각 파일에서 자동 판별)</p>'}
 <h4>정제 단계</h4>${rc.steps.length?`<ol class=recipe>${rc.steps.map(x=>`<li>${esc(stepTxt(x))}</li>`).join('')}</ol>`:'<p class=mut>적용한 정제 없음</p>'}
 <fieldset style="margin-top:10px"><legend>분석 (지금 파일에서 실행한 것)</legend><div class=chips>${rc.an.length?rc.an.map(({id,o})=>{const a=A.find(x=>x.id==id);return `<label class=chip><input type=checkbox data-ban="${id}" checked>${a.name}: ${esc(optTxt(a,o))}</label>`}).join(''):'<span class=mut>아직 실행한 분석이 없습니다.</span>'}</div></fieldset>
-<fieldset style="margin-top:10px"><legend>적용할 파일</legend><div class=chips>${others.map(({F,i})=>`<label class=chip><input type=checkbox data-bf="${i}" checked>${esc(F.D.name)}</label>`).join('')}</div></fieldset>
+<fieldset style="margin-top:10px"><legend>적용할 파일</legend><div class=chips>${others.map(({F,i})=>`<label class=chip><input type=checkbox data-bf="${i}"${F.D===WB.cb?'':' checked'}>${esc(F.D.name)}</label>`).join('')}</div></fieldset>
 <label class=chip style="margin-top:10px"><input type=checkbox id=bSelf checked>기준 파일 결과도 함께 비교</label>
 <div class=acts><button type=button id=bGo class=pri>선택한 파일에 적용</button><button type=button id=bOut${BR?'':' hidden'}>일괄 결과 파일 (.xlsx)</button></div>
 <p class=mut id=bnote aria-live=polite></p><div id=bres>${BR?batchHTML():''}</div>`}
@@ -1781,7 +1808,7 @@ function xlsxData(){const wb=XLSX.utils.book_new(),used=new Set();
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([t.head,...t.rows.map(r=>r.map(rawv))]),k)}
   return XLSX.write(wb,{bookType:'xlsx',type:'array'})}
 function htmlReport(){const css=document.querySelector('style').textContent;
-  return `<!DOCTYPE html><html lang=ko><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(last.a.name)} 보고서</title><style>${css}body{max-width:960px;margin:auto;padding:24px}.vz{display:none}</style></head><body><p class=mut>dStat · ${esc(last.a.name)} · ${esc(D.sample?'예시 데이터':D.name)} · ${today()}</p>${log.length?`<p class=mut>정제: ${log.map(esc).join(' / ')}</p>`:''}<div id=report style="--c:var(--${last.a.c})">${$('#report').innerHTML}</div></body></html>`}
+  return `<!DOCTYPE html><html lang=ko><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(last.a.name)} 보고서</title><style>${css}body{max-width:960px;margin:auto;padding:24px}.vz,.vzf{display:none}</style></head><body><p class=mut>dStat · ${esc(last.a.name)} · ${esc(D.sample?'예시 데이터':D.name)} · ${today()}</p>${log.length?`<p class=mut>정제: ${log.map(esc).join(' / ')}</p>`:''}<div id=report style="--c:var(--${last.a.c})">${$('#report').innerHTML}</div></body></html>`}
 async function saveFile(name,ext,mk,say){
   if(!dl&&window.claude)return say('이 화면에서는 파일 저장을 쓸 수 없습니다.',true);
   try{const data=mk();
@@ -1821,19 +1848,165 @@ function dmsg(t,bad){$('#dnote').textContent=t;$('#dnote').style.color=bad?'var(
 async function fileRows(file){
   if(/\.(xlsx|xls)$/i.test(file.name)){
     if(typeof XLSX=='undefined')throw E('엑셀 라이브러리를 불러오지 못했습니다. CSV로 저장해 올려 주세요.');
-    const wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array'}),sh=wb.SheetNames[0];
-    return{rows:XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!=='')),note:wb.SheetNames.length>1?`${file.name}: 시트 ${wb.SheetNames.length}개 중 첫 시트(${sh})를 불러왔습니다.`:''}}
-  return{rows:parseCSV(await file.text()),note:''}}
+    // 시트마다 따로 불러와 파일 목록에 "파일 · 시트" 로 하나씩 추가 (빈 시트는 건너뜀)
+    const wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array'}),many=wb.SheetNames.length>1,sets=[],skip=[];
+    for(const sh of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!==''));
+      if(rows.length<3){skip.push(sh);continue}sets.push({rows,name:many?`${file.name} · ${sh}`:file.name})}
+    return{sets,note:[many&&`${file.name}: 시트 ${wb.SheetNames.length}개 중 ${sets.length}개를 각각 불러왔습니다.`,skip.length&&`값이 없거나 너무 적은 시트는 건너뛰었습니다 (${skip.join(', ')}).`].filter(Boolean).join(' ')}}
+  return{sets:[{rows:parseCSV(await file.text()),name:file.name}],note:''}}
 async function readFiles(list){
   const fs=[...list].filter(f=>/\.(csv|tsv|txt|xlsx|xls)$/i.test(f.name));if(!fs.length)return dmsg('CSV, TSV, TXT, XLSX 파일만 불러올 수 있습니다.',true);
   const big=fs.filter(f=>f.size>(/\.xlsx?$/i.test(f.name)?15e6:60e6));
   const notes=[],t0=performance.now();let first=-1,ok=0;
   for(const [k,f] of fs.entries()){dmsg(`읽는 중… ${k+1}/${fs.length} ${f.name} (${(f.size/1e6).toFixed(1)}MB)`);await new Promise(r=>setTimeout(r,0));
-    try{const{rows,note}=await fileRows(f);if(note)notes.push(note);if(setData(rows,f.name,false,false)){ok++;if(first<0)first=FILES.length-1}}catch(e){notes.push(`${f.name}: 읽지 못했습니다 (${e.message})`)}}
+    try{const{sets,note}=await fileRows(f);if(note)notes.push(note);for(const x of sets)if(setData(x.rows,x.name,false,false)){ok++;if(first<0)first=FILES.length-1}}catch(e){notes.push(`${f.name}: 읽지 못했습니다 (${e.message})`)}}
+  {const wn=wbDetect();if(wn)notes.push(wn)}
   if(first>=0)activate(first);
-  dmsg([`${ok}개 파일을 불러왔습니다 (${((performance.now()-t0)/1000).toFixed(1)}초).${FILES.length>1?' 아래 목록에서 파일을 바꿔 볼 수 있습니다.':''}`,...notes,big.length?`큰 파일(${big.map(f=>f.name).join(', ')})은 브라우저에 따라 느리거나 멈출 수 있습니다.`:''].filter(Boolean).join(' '),ok<fs.length)}
+  dmsg([`${ok}개 ${ok>fs.length?'데이터(시트 포함)를':'파일을'} 불러왔습니다 (${((performance.now()-t0)/1000).toFixed(1)}초).${FILES.length>1?' 아래 목록에서 파일·시트를 바꿔 볼 수 있습니다.':''}`,...notes,big.length?`큰 파일(${big.map(f=>f.name).join(', ')})은 브라우저에 따라 느리거나 멈출 수 있습니다.`:''].filter(Boolean).join(' '),ok<fs.length)}
 $('#file').addEventListener('change',e=>{if(e.target.files.length)readFiles(e.target.files);e.target.value=''});
 const SNAME='예시 데이터 (가상의 학생 성적·설문, 정제 연습용 오류 포함)';
+const WBS={"1반":[["번호","학생ID","성별","결석일수","과제제출률(%)","수학흥미(1-5)","주당자기주도학습(시간)","Q1","Q2","Q3","Q4","Q5","Q6","Q7","Q8","Q9","Q10","총점","수업소감(자유응답)"],["1","S2101","여","","68","2","0.0","","","","","","","","","","","결시","기울기가 음수일 때 헷갈려요"],["2","S2102","여","1","69","1","1.6","1","1","1","1","1","1","0","0","0","0","60","진도가 너무 빨라요"],["3","S2103","남","1","90","3","3.5","1","1","1","1","0","1","1","1","1","1","90","잘 모르겠어요"],["4","S2104","여","2","87","4","4.6","0","1","1","1","1","1","1","1","0","0","70","풀이 시간이 부족했어요"],["5","S2105","남","0","100","5","8.0","1","1","1","1","1","1","1","1","1","0","90","보통이었어요"],["6","S2106","남","3","86","3","2.3","1","0","1","1","0","0","1","0","1","0","50","친구랑 같이 풀어서 이해가 잘 됐어요"],["7","S2107","여","1","87","4","5.2","1","1","1","1","1","1","1","1","1","0","90","잘 모르겠어요"],["8","S2108","여","2","89","4","3.0","1","1","1","1","0","1","1","1","1","1","90","풀이 시간이 부족했어요"],["9","S2109","남","0","100","5","6.1","1","1","1","1","1","1","1","1","0","1","90","선생님 설명이 이해하기 쉬웠어요"],["10","S2110","남","3","100","3","7.7","1","1","1","1","0","0","0","1","0","0","50","선생님 설명이 이해하기 쉬웠어요"],["11","S2111","여","1","94","5점","3.1","1","1","1","1","1","0","1","1","0","0","105","풀이 시간이 부족했어요"],["12","S2112","여","2","66","2","0.8","","","","","","","","","","","결시","그래프 보고 해석하는 게 어려워요"],["13","S2113","여","4","62","2","1.4","1","1","0","0","0","1","1","1","0","1","60","친구랑 같이 풀어서 이해가 잘 됐어요"],["14","S2114","여","","100","4","7.1","1","1","1","1","0","1","0","1","1","0","70","기울기가 음수일 때 헷갈려요"],["15","S2115","여","1","85","3","2.8","1","1","1","1","1","1","1","0","1","1","90","잘 모르겠어요"],["16","S2116","여","2","76","4","4.9","0","1","1","1","1","1","1","1","0","1","80","그래프 그리는 활동이 재밌었어요"],["17","S2117","남","1","85","3","2.3","1","1","0","0","1","1","1","1","1","0","70","기울기가 음수일 때 헷갈려요"],["18","S2118","남","1","98","4","3.6","1","1","1","1","1","1","1","1","1","0","90",""],["19","S2119","여","2","86","2","1.9","1","1","1","1","0","1","1","1","0","1","80","보통이었어요"],["20","S2120","남","3","77","3","약 3시간","1","1","1","0","1","0","1","0","1","1","70","그래프 보고 해석하는 게 어려워요"],["21","S2121","남","1","72","4","2.7","1","1","1","1","0","1","1","1","1","0","80","보통이었어요"],["21","S2121","남","1","72","4","2.7","1","1","1","1","0","1","1","1","1","0","80","보통이었어요"],["22","S2122","여","1","51","1","0.0","1","0","1","0","0","0","0","0","0","1","30","그래프 보고 해석하는 게 어려워요"],["23","S2123","여","4","55","1","0.7","0","0","0","1","1","0","1","1","0","0","40","진도가 너무 빨라요"],["24","S2124","남","1","63","4","3.1","1","1","1","1","0","1","1","0","1","1","80","없음"],["25","S2125","남","4","65","1","3.9","1","1","1","0","1","0","1","0","0","0","50","선생님 설명이 이해하기 쉬웠어요"],["26","S2126","여","0","58","4","2.5","1","0","1","1","0","1","1","1","0","0","60",""],["27","S2127","여","0","74","3","2.4","1","1","1","1","1","1","1","0","1","0","80","진도가 너무 빨라요"],["28","S2128","남","2","100","1","2.6","1","0","1","1","0","0","0","1","0","0","40","진도가 너무 빨라요"]],"2반":[["번호","학생ID","성별","결석일수","과제제출률(%)","수학흥미(1-5)","주당자기주도학습(시간)","Q1","Q2","Q3","Q4","Q5","Q6","Q7","Q8","Q9","Q10","총점","수업소감(자유응답)"],["1","S2201","남","1","90","4","4.6","1","1","1","1","0","1","1","1","0","0","70","그래프 보고 해석하는 게 어려워요"],["2","S2202","여","5","47","2","0.0","0","1","1","0","0","0","0","0","0","0","20","기울기가 음수일 때 헷갈려요"],["3","S2203","남","2","73","2","2.6","1","1","0","1","0","0","1","0","1","1","60","예시가 실생활이라 좋았어요"],["4","S2204","남","2","79","3","1.7","1","1","0","1","0","0","0","1","0","0","40","보통이었어요"],["5","S2205","남","","68","2","0.4","1","0","0","1","0","0","0","1","0","0","30","그래프 보고 해석하는 게 어려워요"],["6","S2206","여","0","100","5","6.9","1","1","1","1","0","1","1","1","1","1","90","진도가 너무 빨라요"],["7","S2207","남","2","84","4","2.6","1","1","0","0","0","0","0","0","0","0","20","선생님 설명이 이해하기 쉬웠어요"],["8","S2208","여","2","66","2","0.0","0","1","1","0","1","0","0","1","0","0","40","문장제는 식을 어떻게 세울지 모르겠어요"],["9","S2209","여","2","90","4","4.0","1","1","1","1","0","1","1","1","1","0","80","그래프 보고 해석하는 게 어려워요"],["10","S2210","남","5","100","5","6.4","1","1","1","1","1","1","1","1","0","1","90","기울기가 음수일 때 헷갈려요"],["11","S2211","남","1","93","5","4.1","1","1","1","1","1","1","1","1","0","0","80",""],["12","S2212","여","0","75","4","2.7","1","1","0","0","0","1","1","1","0","0","50",""],["13","S2213","여","4","180","1","1.9","1","1","1","0","0","0","0","1","0","0","40","."],["14","S2214","남","3","88","4","4.0","0","1","1","1","0","0","1","1","1","0","60","선생님 설명이 이해하기 쉬웠어요"],["15","S2215","여","6","61","3","1.5","0","1","0","0","0","0","1","1","0","0","30","기울기가 음수일 때 헷갈려요"],["16","S2216","남","1","52","1","3.1","1","0","0","1","0","0","1","1","0","0","40","선생님 설명이 이해하기 쉬웠어요"],["17","S2217","남","2","72","3","1.5","1","1","1","1","0","0","1","0","0","1","60","선생님 설명이 이해하기 쉬웠어요"],["18","S2218","여","1","100","5","5.4","1","1","1","0","0","1","1","1","0","1","70","그래프 보고 해석하는 게 어려워요"],["19","S2219","여","3","61","1","2.4","1","1","1","0","0","0","1","1","0","0","50","그래프 보고 해석하는 게 어려워요"],["20","S2220","남","1","67","3","3.3","0","1","1","0","0","0","1","1","0","0","40","그래프 보고 해석하는 게 어려워요"],["21","S2221","여","1","93","3","4.3","1","1","1","1","0","0","1","1","0","1","70","그래프 보고 해석하는 게 어려워요"],["22","S2222","남","3","72","1","2.0","0","1","1","1","0","1","1","0","0","0","50","기울기가 음수일 때 헷갈려요"],["23","S2223","남","6","61","2","0.7","1","1","1","0","1","0","1","0","1","0","60","친구랑 같이 풀어서 이해가 잘 됐어요"],["24","S2224","여","","80","4","4.2","1","1","1","0","0","0","1","1","1","1","70","문장제는 식을 어떻게 세울지 모르겠어요"],["25","S2225","여","0","96","4","5.1","1","1","1","1","1","0","1","1","0","0","70","기울기가 음수일 때 헷갈려요"],["26","S2226","여","4","60","2","2.2","1","1","1","0","0","0","0","0","0","0","30","그래프 보고 해석하는 게 어려워요"],["27","S2227","여","0","98","4","3.4","1","1","1","1","1","0","1","1","1","1","90","그래프 보고 해석하는 게 어려워요"],["28","S2228","남","1","88","4","4.8","1","1","1","1","0","1","1","1","1","0","80","없음"]],"3반":[["번호","학생ID","성별","결석일수","과제제출률(%)","수학흥미(1-5)","주당자기주도학습(시간)","Q1","Q2","Q3","Q4","Q5","Q6","Q7","Q8","Q9","Q10","총점","수업소감(자유응답)"],["1","S2301","여","3","67","3","2.1","1","1","1","1","0","1","0","1","1","1","80","보통이었어요"],["2","S2302","남","4","96","2","4.2","1","1","1","1","0","0","1","1","0","0","60","그래프 보고 해석하는 게 어려워요"],["2","S2302","남","4","96","2","4.2","1","1","1","1","0","0","1","1","0","0","60","그래프 보고 해석하는 게 어려워요"],["3","S2303","여","3","65","3","0.0","1","1","1","1","1","1","1","0","1","0","80","선생님 설명이 이해하기 쉬웠어요"],["4","S2304","여","5","53","1","0.7","1","1","0","1","0","0","1","0","0","0","40","예시가 실생활이라 좋았어요"],["5","S2305","남","0","89","4","3.4","1","1","1","1","1","1","0","1","1","0","80","선생님 설명이 이해하기 쉬웠어요"],["6","S2306","여","4","57","1","0.0","1","1","0","1","0","0","0","1","0","0","40","진도가 너무 빨라요"],["7","S2307","여","1","76","4","1.3","1","1","1","1","0","0","1","0","0","0","50","풀이 시간이 부족했어요"],["8","S2308","남","4","53","2","약 3시간","1","1","0","0","0","0","1","0","0","0","30","풀이 시간이 부족했어요"],["9","S2309","남","0","93","4","6.5","1","1","1","1","1","1","1","1","0","1","","그래프 보고 해석하는 게 어려워요"],["10","S2310","남","2","63","2","0.0","1","1","1","1","0","0","0","0","0","0","40","."],["11","S2311","남","1","87","5","4.9","1","1","1","1","1","0","1","0","1","0","70","선생님 설명이 이해하기 쉬웠어요"],["12","S2312","여","3","67","3","0.0","0","0","0","1","0","1","1","1","1","0","50","친구랑 같이 풀어서 이해가 잘 됐어요"],["13","S2313","여","1","78","4","2.3","1","1","1","1","1","1","1","1","1","0","90",""],["14","S2314","남","2","100","5","4.8","1","1","1","1","1","1","1","1","1","0","90","예시가 실생활이라 좋았어요"],["15","S2315","여","1","75","4","2.9","1","1","0","1","1","1","1","1","0","0","70","그래프 그리는 활동이 재밌었어요"],["16","S2316","여","3","68","3","1.7","1","1","1","1","1","1","0","1","0","0","70","그래프 그리는 활동이 재밌었어요"],["17","S2317","남","0","100","4","8.5","1","1","1","1","1","1","1","1","1","0","90","문장제는 식을 어떻게 세울지 모르겠어요"],["18","S2318","남","1","71","5","1.7","1","1","0","1","0","0","1","0","0","0","40","풀이 시간이 부족했어요"],["19","S2319","여","3","62","2","2.1","1","1","0","1","1","1","0","1","0","0","60","선생님 설명이 이해하기 쉬웠어요"],["20","S2320","남","3","72","2","0.0","1","0","1","1","1","1","0","1","0","0","60","잘 모르겠어요"],["21","S2321","여","0","74","3","3.2","1","1","1","1","0","0","1","0","1","0","60","선생님 설명이 이해하기 쉬웠어요"],["22","S2322","남","1","79","4","2.7","","","","","","","","","","","결시","예시가 실생활이라 좋았어요"],["23","S2323","남","2","73","3","1.3","1","1","1","1","1","1","1","1","0","1","90","없음"],["24","S2324","여","0","66","2","4.4","1","1","1","1","1","1","1","1","1","0","90","예시가 실생활이라 좋았어요"],["25","S2325","여","1","85","5","약 3시간","1","1","1","1","1","1","1","1","1","1","","."],["26","S2326","남","0","86","4","5.1","1","1","1","1","1","1","1","0","0","0","70","선생님 설명이 이해하기 쉬웠어요"],["27","S2327","여","0","71","5점","1.8","1","1","1","0","1","0","0","0","1","0","50","잘 모르겠어요"],["28","S2328","여","1","87","3","3.5","1","1","0","1","1","1","0","0","1","1","70","선생님 설명이 이해하기 쉬웠어요"]],"학생정보":[["학생ID","1학기 수학(점)","방과후 수업","수학 학원"],["S2101","63","미참여","다님"],["S2102","66","참여","다님"],["S2103","81","미참여","다님"],["S2104","71","참여","다님"],["S2105","80","참여","안 다님"],["S2106","56","참여","다님"],["S2107","94","미참여","다님"],["S2108","79","미참여","안 다님"],["S2109","88","미참여","다님"],["S2110","57","참여","안 다님"],["S2111","92","참여","다님"],["S2112","69","참여","다님"],["S2113","55","참여","다님"],["S2114","76","미참여","다님"],["S2115","73","참여","안 다님"],["S2116","76","미참여","안 다님"],["S2117","65","참여","다님"],["S2118","88","참여","안 다님"],["S2119","60","미참여","안 다님"],["S2120","66","참여","다님"],["S2121","82","참여","다님"],["S2122","53","미참여","안 다님"],["S2123","51","참여","안 다님"],["S2124","67","참여","다님"],["S2125","49","참여","안 다님"],["S2126","50","참여","안 다님"],["S2127","78","미참여","안 다님"],["S2128","46","미참여","안 다님"],["S2201","77","참여","안 다님"],["S2202","27","참여","다님"],["S2203","71","참여","안 다님"],["S2204","52","참여","안 다님"],["S2205","45","참여","다님"],["S2206","73","참여","안 다님"],["S2207","37","미참여","안 다님"],["S2208","42","미참여","안 다님"],["S2209","53","참여","다님"],["S2210","87","미참여","다님"],["S2211","78","참여","안 다님"],["S2212","57","참여","다님"],["S2213","44","참여","안 다님"],["S2214","51","참여","다님"],["S2215","39","미참여","다님"],["S2216","32","미참여","안 다님"],["S2217","66","참여","안 다님"],["S2218","62","참여","다님"],["S2219","61","참여","다님"],["S2220","57","참여","안 다님"],["S2221","68","미참여","다님"],["S2222","63","미참여","다님"],["S2223","68","참여","다님"],["S2224","74","참여","다님"],["S2225","71","미참여","안 다님"],["S2226","51","참여","다님"],["S2227","80","참여","안 다님"],["S2228","85","참여","안 다님"],["S2301","76","참여","다님"],["S2302","68","참여","안 다님"],["S2303","71","미참여","안 다님"],["S2304","47","참여","다님"],["S2305","76","미참여","다님"],["S2306","41","미참여","안 다님"],["S2307","38","참여","다님"],["S2308","39","미참여","안 다님"],["S2309","58","참여","다님"],["S2310","40","참여","다님"],["S2311","72","미참여","다님"],["S2312","64","참여","안 다님"],["S2313","78","미참여","안 다님"],["S2314","84","참여","안 다님"],["S2315","76","참여","다님"],["S2316","67","참여","안 다님"],["S2317","85","미참여","다님"],["S2318","53","참여","안 다님"],["S2319","63","미참여","다님"],["S2320","59","참여","다님"],["S2321","57","미참여","안 다님"],["S2322","66","참여","안 다님"],["S2323","70","참여","다님"],["S2324","86","참여","다님"],["S2325","76","참여","다님"],["S2326","71","미참여","안 다님"],["S2327","51","미참여","다님"],["S2328","63","참여","다님"],["S2129","74","참여","다님"],["S2229","58","미참여","안 다님"]],"문항정보":[["변수","설명","영역","유형","값 라벨"],["Q1","1번 문항: 일차함수의 뜻","개념","범주","0=오답, 1=정답"],["Q2","2번 문항: 함숫값 구하기","개념","범주","0=오답, 1=정답"],["Q3","3번 문항: 기울기의 뜻","개념","범주","0=오답, 1=정답"],["Q4","4번 문항: 두 점으로 기울기 구하기","계산","범주","0=오답, 1=정답"],["Q5","5번 문항: y절편 구하기","계산","범주","0=오답, 1=정답"],["Q6","6번 문항: 식 세우기","계산","범주","0=오답, 1=정답"],["Q7","7번 문항: 그래프 그리기","그래프","범주","0=오답, 1=정답"],["Q8","8번 문항: 그래프 해석하기","그래프","범주","0=오답, 1=정답"],["Q9","9번 문항: 실생활 문제","활용","범주","0=오답, 1=정답"],["Q10","10번 문항: 두 그래프의 교점","활용","범주","0=오답, 1=정답"],["번호","출석 번호","","범주",""],["학생ID","학생 고유 번호","","범주",""],["성별","","","범주",""],["결석일수","이번 학기 결석 일수","","수치",""],["과제제출률(%)","","","수치",""],["수학흥미(1-5)","수학에 대한 흥미","","서열","1=전혀 없음, 2=별로 없음, 3=보통, 4=조금 있음, 5=매우 많음"],["주당자기주도학습(시간)","","","수치",""],["총점","10문항 × 10점","","수치",""],["수업소감(자유응답)","","","텍스트",""]]};
+/* ---------- 여러 시트 연결: 같은 형식 쌓기 · ID로 합치기 · 변수 정보(코드북) ---------- */
+const WB={cb:null,open:false,stkSel:null,sc:'시트',ja:null,jb:null,ka:'',kb:'',how:'left',cbT:null,vo:{t:true,vl:true,g:true}};
+const nk=s=>String(s).trim().toLowerCase().replace(/\s+/g,'');
+const shortN=n=>{const i=n.lastIndexOf(' · ');return i>0?n.slice(i+3):n.replace(/\.(csv|tsv|txt|xlsx|xls)$/i,'')};
+const preN=ds=>{const p=ds.map(d=>{const i=d.name.lastIndexOf(' · ');return i>0?d.name.slice(0,i+3):''});return p[0]&&p.every(x=>x==p[0])?p[0]:''};
+const fIdx=d=>d?FILES.findIndex(F=>F.D===d):-1;
+const IDRE=/(^|[^a-z])id$|^id|아이디|학번|사번|번호|코드|key|고유/i;
+const simCols=(a,b)=>{const A=new Set(a.cols.map(c=>nk(c.name))),B=new Set(b.cols.map(c=>nk(c.name)));let k=0;for(const x of A)if(B.has(x))k++;return k/(A.size+B.size-k||1)};
+const CBR=[['name',/^(변수|변수\s*명|변수\s*이름|변수\s*코드|variable|var|varname|var_name|variable\s*name|name|item|문항|문항\s*번호|문항\s*코드|항목|열\s*이름|column)$/i],
+ ['type',/(유형|타입|측정\s*수준|자료\s*형|type|level|measure)/i],
+ ['vl',/(값\s*(라벨|레이블|설명|의미)|코딩|코드\s*(표|설명)|value\s*labels?|codes?|보기|선택지|응답\s*범주)/i],
+ ['val',/^(값|코드|code|value|val)$/i],
+ ['group',/(그룹|영역|척도|요인|단원|구성\s*개념|하위|group|scale|domain|factor|construct|block|section|area|unit)/i],
+ ['label',/(설명|라벨|레이블|내용|질문|label|desc|question|wording)/i]];
+const VLRE=/^\s*[^=:]{1,20}\s*[=:]\s*\S/;
+function parseVL(s){s=String(s??'').trim();if(!s)return null;let ps=s.split(/\s*[,;\n|]\s*/);if(ps.length==1&&(s.match(/[=:]/g)||[]).length>1)ps=s.split(/\s*\/\s*|\s+(?=[^\s=:]+\s*[=:])/);
+  const out=[];for(const p of ps){const m=p.match(/^(.+?)\s*[=:]\s*(.+)$/);if(m)out.push([m[1].trim(),m[2].trim()])}return out.length?out:null}
+const TYW=[['txt',/(텍스트|자유|서술|주관|개방|text|open|free|string)/i],['ord',/(서열|순서|순위|리커트|ordinal|likert|rank)/i],['cat',/(범주|명목|질적|이항|이분|categor|nominal|factor|binary|dichot|문자)/i],['num',/(수치|연속|비율|등간|양적|숫자|정수|실수|numeric|continuous|interval|ratio|scale|number|float|int|metric)/i]];
+const tyOf=s=>{s=String(s??'');for(const[t,r]of TYW)if(r.test(s))return t;return null};
+function cbParse(d){
+  if(!d||!d.cols.length||d.n<1)return null;
+  const role={},used=c=>Object.values(role).includes(c);
+  for(const c of d.cols){const h=c.name.trim(),hit=CBR.find(([r,re])=>!role[r]&&re.test(h));if(hit)role[hit[0]]=c}
+  const vlish=c=>{const ne=c.raw.filter(v=>!miss(v));return ne.length&&ne.filter(v=>VLRE.test(v)&&parseVL(v)).length/ne.length>=.6};
+  if(!role.vl&&!role.val){if(role.label&&vlish(role.label)){role.vl=role.label;delete role.label}else for(const c of d.cols)if(!used(c)&&vlish(c)){role.vl=c;break}}
+  if(!role.name&&!used(d.cols[0]))role.name=d.cols[0];
+  if(!role.name)return null;
+  const long=!!(role.val&&(role.vl||role.label)),vlc=long?(role.vl||role.label):role.vl,lab=role.label!==vlc?role.label:null,v={};let prev=null;
+  for(let i=0;i<d.n;i++){let nm=String(role.name.raw[i]??'').trim();if(!nm){if(!long||!prev)continue;nm=prev}prev=nm;
+    const e=v[nm]||(v[nm]={}),g=role.group&&String(role.group.raw[i]).trim(),t=role.type&&tyOf(role.type.raw[i]),l=lab&&String(lab.raw[i]).trim();
+    if(g&&!miss(g)&&!e.g)e.g=g;if(t&&!e.t)e.t=t;if(l&&!miss(l)&&!e.l)e.l=l;
+    if(long){const cv=String(role.val.raw[i]).trim(),lb=String(vlc.raw[i]).trim();if(cv!==''&&lb&&!miss(lb))(e.vl||(e.vl=[])).push([cv,lb])}
+    else if(vlc){const p=parseVL(vlc.raw[i]);if(p)e.vl=p}}
+  const names=Object.keys(v);if(!names.length||!['group','type','vl','val','label'].some(r=>role[r]))return null;
+  return{v,names,vk:new Map(names.map(n=>[nk(n),n])),ng:new Set(names.map(n=>v[n].g).filter(Boolean)).size,nt:names.filter(n=>v[n].t).length,nl:names.filter(n=>v[n].vl).length,nd:names.filter(n=>v[n].l).length}}
+const cbHits=(cb,d)=>d.cols.filter(c=>cb.vk.has(nk(c.name))).length;
+function itemVals(n){const c=col(n),vl=D.meta?.v?.[n]?.vl,rev=new Map((vl||[]).map(([a,b])=>[b,toNum(a)]));
+  return c.raw.map(v=>{if(miss(v))return NaN;const x=toNum(v);if(isFinite(x))return x;const s=String(v).trim();return rev.has(s)?rev.get(s):NaN})}
+function grpAll(list){const m=new Map(),V=D.meta?.v;if(!V)return m;for(const n of list){const g=V[n]?.g;if(!g)continue;if(!m.has(g))m.set(g,[]);m.get(g).push(n)}return m}
+function grpMap(){const m=new Map();for(const[g,ns]of grpAll(D.cols.map(c=>c.name))){const ok=ns.filter(n=>{const c=col(n),ne=c.raw.filter(v=>!miss(v)).length,x=itemVals(n).filter(isFinite).length;return ne&&x/ne>=.8});if(ok.length>=2)m.set(g,ok)}return m}
+function carry(ND,src){const F=FILES[fIdx(ND)];ND.meta={src:null,v:{}};
+  for(const c of ND.cols){const s=src.get(c.name);if(!s)continue;if(s.c.manual){c.type=s.c.type;c.manual=true;F.types[c.name]=c.type}if(s.c.order)c.order=[...s.c.order];const m=s.d.meta?.v?.[s.c.name];if(m)ND.meta.v[c.name]={...m}}
+  if(!Object.keys(ND.meta.v).length)delete ND.meta}
+function stackSets(idx){stash();const Ds=idx.map(i=>FILES[i].D),names=[],src=new Map();
+  for(const d of Ds)for(const c of d.cols)if(!names.includes(c.name)){names.push(c.name);src.set(c.name,{c,d})}
+  let sn=(WB.sc||'').trim()||'시트';while(names.includes(sn))sn+='_';
+  const rows=[[sn,...names]];for(const d of Ds){const m=new Map(d.cols.map(c=>[c.name,c]));for(let i=0;i<d.n;i++)rows.push([shortN(d.name),...names.map(n=>m.get(n)?.raw[i]??'')])}
+  if(!setData(rows,`${preN(Ds)}${Ds.map(d=>shortN(d.name)).join('+')} 쌓기`,false,false))return null;
+  const ND=FILES[FILES.length-1].D;carry(ND,src);const sc=ND.cols.find(c=>c.name==sn);if(sc){sc.type='cat';sc.manual=true}
+  activate(FILES.length-1);return `${Ds.length}개 데이터를 위아래로 쌓아 ${ND.n}행짜리 새 데이터를 만들었습니다. 어느 데이터에서 왔는지는 '${sn}' 열에 있어 집단 변수로 쓸 수 있습니다.`}
+const kv=v=>{const s=String(v??'').trim();if(miss(s))return null;const x=toNum(s);return isFinite(x)&&!/^0\d/.test(s)?'#'+x:s.toLowerCase()};
+function joinPlan(a,b,ka,kb){const A_=a.cols.find(c=>c.name==ka),B_=b.cols.find(c=>c.name==kb);if(!A_||!B_)return null;
+  const mb=new Map();B_.raw.forEach((v,j)=>{const k=kv(v);if(k==null)return;if(!mb.has(k))mb.set(k,[]);mb.get(k).push(j)});
+  let both=0,onlyA=0,mrows=0;const uB=new Set();A_.raw.forEach(v=>{const k=kv(v),m=k!=null&&mb.get(k);if(m){both++;mrows+=m.length;m.forEach(j=>uB.add(j))}else onlyA++});
+  return{A_,B_,mb,both,onlyA,mrows,onlyB:b.n-uB.size,dupB:[...mb.values()].filter(x=>x.length>1).length}}
+function keyGuess(a,b){const bn=new Map(b.cols.map(c=>[nk(c.name),c.name])),com=a.cols.filter(c=>bn.has(nk(c.name)));
+  const uq=c=>{const ne=c.raw.filter(v=>!miss(v));return ne.length&&new Set(ne).size>=ne.length*.95},sc=c=>(IDRE.test(c.name)?2:0)+(uq(c)?1:0);
+  const best=[...com].sort((x,y)=>sc(y)-sc(x))[0];return best?{ka:best.name,kb:bn.get(nk(best.name)),sure:sc(best)>=2}:{ka:a.cols[0]?.name,kb:b.cols[0]?.name,sure:false}}
+function joinSets(ia,ib,ka,kb,how){stash();const a=FILES[ia].D,b=FILES[ib].D,P=joinPlan(a,b,ka,kb);if(!P)return null;
+  const bc=b.cols.filter(c=>c!==P.B_),an=a.cols.map(c=>c.name),tag=shortN(b.name),src=new Map(a.cols.map(c=>[c.name,{c,d:a}]));
+  const bn=bc.map(c=>{let n=c.name;if(an.includes(n)){n=`${n} (${tag})`;while(an.includes(n))n+='_'}src.set(n,{c,d:b});return n});
+  const rows=[[...an,...bn]],uB=new Set();
+  for(let i=0;i<a.n;i++){const k=kv(P.A_.raw[i]),m=k!=null&&P.mb.get(k),ar=a.cols.map(c=>c.raw[i]);
+    if(m)for(const j of m){uB.add(j);rows.push([...ar,...bc.map(c=>c.raw[j])])}else if(how!='inner')rows.push([...ar,...bc.map(()=>'')])}
+  if(how=='outer')for(let j=0;j<b.n;j++)if(!uB.has(j))rows.push([...a.cols.map(c=>c===P.A_?P.B_.raw[j]:''),...bc.map(c=>c.raw[j])]);
+  if(!setData(rows,`${preN([a,b])}${shortN(a.name)} + ${shortN(b.name)}`,false,false))return null;
+  const ND=FILES[FILES.length-1].D;carry(ND,src);activate(FILES.length-1);
+  return `'${ka}'${ka!=kb?`(=${kb})`:''} 기준으로 합쳐 ${ND.n}행 · ${ND.cols.length}개 변수의 새 데이터를 만들었습니다.`}
+function cbApply(ci,targets,o){stash();const cb=cbParse(FILES[ci].D);if(!cb)return['코드북을 읽지 못했습니다.'];const out=[];
+  for(const i of targets)out.push(withFile(i,()=>{const m={};let nt=0;
+    for(const c of D.cols){const e=cb.v[cb.vk.get(nk(c.name))];if(!e)continue;m[c.name]=o.g?{...e}:{...e,g:undefined};
+      if(o.t&&e.t&&c.type!=e.t){c.type=e.t;c.manual=true;types[c.name]=e.t;nt++}}
+    D.meta={src:FILES[ci].D.name,v:{...(D.meta?.v||{}),...m}};bump();PR=null;opts={};
+    const s=o.vl?doStep('vlab',''):null,G=grpMap();
+    return `${shortN(D.name)} (변수 ${Object.keys(m).length}개${nt?`, 유형 ${nt}개 변경`:''}${s?`, 값 라벨 ${s.n}개`:''}${o.g&&G.size?`, 그룹 ${G.size}개`:''})`}));
+  return out}
+function family(d,data){return data.filter(x=>x.d.cols.length>=2&&simCols(x.d,d)>=.8)}
+function wbState(){const cbi=fIdx(WB.cb);if(cbi<0)WB.cb=null;const data=FILES.map((F,i)=>({d:F.D,i})).filter(x=>x.i!=cbi);
+  let fam=data.some(x=>x.i==act)?family(D,data):[];if(fam.length<2)fam=data.map(x=>family(x.d,data)).sort((a,b)=>b.length-a.length)[0]||[];
+  const pairs=[];for(const x of data)for(const y of data)if(x.i<y.i&&simCols(x.d,y.d)<.8){const k=keyGuess(x.d,y.d);if(k.sure)pairs.push({x,y,k})}
+  return{cbi,data,fam:fam.length>=2?fam:[],pairs}}
+function wbDetect(){const notes=[];
+  if(fIdx(WB.cb)<0){WB.cb=null;for(let i=FILES.length-1;i>=0;i--){const cb=cbParse(FILES[i].D);if(cb&&FILES.some((F,j)=>j!=i&&cbHits(cb,F.D)>=2)){WB.cb=FILES[i].D;notes.push(`'${shortN(FILES[i].D.name)}'을(를) 변수 정보(코드북)로 인식했습니다.`);break}}}
+  const S=wbState();
+  if(S.fam.length)notes.push(`같은 형식의 데이터 ${S.fam.length}개(${S.fam.map(x=>shortN(x.d.name)).join(', ')})는 하나로 쌓거나 같은 과정을 일괄 적용할 수 있습니다.`);
+  if(S.pairs.length){const p=S.pairs[0];notes.push(`'${shortN(p.x.d.name)}'와(과) '${shortN(p.y.d.name)}'은(는) '${p.k.ka}' 열로 합칠 수 있습니다.`)}
+  if(!notes.length)return'';WB.open=true;return notes.join(' ')+' 데이터 목록 아래 "시트 연결"에서 확인하세요.'}
+function renderWB(){const el=$('#wb');if(!el)return;if(FILES.length<2||!D){el.innerHTML='';return}
+  const S=wbState(),{cbi,data,fam}=S,sn=FILES.map(F=>shortN(F.D.name)),lab=i=>sn.filter(x=>x==sn[i]).length>1?FILES[i].D.name:sn[i],nm=x=>esc(lab(x.i)),opt=(arr,sel)=>arr.map(x=>`<option value=${x.i}${x.i==sel?' selected':''}>${esc(lab(x.i))}</option>`).join('');
+  if(WB.stkSel)WB.stkSel=new Set([...WB.stkSel].filter(d=>data.some(x=>x.d===d)));
+  const stk=WB.stkSel?data.filter(x=>WB.stkSel.has(x.d)):fam;
+  let ia=WB.jaU?fIdx(WB.ja):-1;if(ia<0||ia==cbi)ia=act!=cbi?act:data[0]?.i;
+  let ib=WB.jbU?fIdx(WB.jb):-1;if(ib<0||ib==ia||ib==cbi){const a=FILES[ia]?.D,c=data.filter(x=>x.i!=ia).map(x=>({x,k:keyGuess(a,x.d),s:simCols(a,x.d)})).sort((p,q)=>(q.k.sure-p.k.sure)||(p.s-q.s));ib=c[0]?.x.i}
+  const A_=FILES[ia]?.D,B_=FILES[ib]?.D;let jh='<p class=mut>합칠 데이터가 2개 이상 있어야 합니다.</p>';
+  if(A_&&B_){if(!A_.cols.some(c=>c.name==WB.ka)||!B_.cols.some(c=>c.name==WB.kb)||WB.ja!==A_||WB.jb!==B_){const k=keyGuess(A_,B_);WB.ka=k.ka;WB.kb=k.kb}WB.ja=A_;WB.jb=B_;
+    const P=joinPlan(A_,B_,WB.ka,WB.kb),how=[['left','왼쪽 기준 (왼쪽 행은 모두 남김)'],['inner','양쪽에 다 있는 행만'],['outer','양쪽 행 모두']];
+    const rows=P?P.mrows+(WB.how=='inner'?0:P.onlyA)+(WB.how=='outer'?P.onlyB:0):0;
+    jh=`<div class=wbg><label class=fld>왼쪽<select id=jA>${opt(data,ia)}</select></label><label class=fld>왼쪽 키<select id=jKa>${A_.cols.map(c=>`<option${c.name==WB.ka?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+<label class=fld>오른쪽<select id=jB>${opt(data.filter(x=>x.i!=ia),ib)}</select></label><label class=fld>오른쪽 키<select id=jKb>${B_.cols.map(c=>`<option${c.name==WB.kb?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+<label class=fld style="grid-column:1/-1">합치는 방식<select id=jHow>${how.map(([k,t])=>`<option value=${k}${k==WB.how?' selected':''}>${t}</option>`).join('')}</select></label></div>
+${P?`<p class=wbp>왼쪽 ${A_.n}행 중 <b>${P.both}행</b>이 오른쪽과 짝이 맞고 ${P.onlyA}행은 짝이 없습니다. 오른쪽에서 짝이 없는 행은 ${P.onlyB}개입니다.${P.dupB?` 오른쪽에 같은 키가 두 번 이상 나오는 값이 ${P.dupB}개 있어 그만큼 행이 늘어납니다.`:''} 결과는 <b>${rows}행</b>입니다.</p>`:''}
+<button type=button id=jGo class=pri${P&&rows?'':' disabled'}>합쳐서 새 데이터 만들기</button>`}
+  const cb=cbi>=0?cbParse(FILES[cbi].D):null,tg=cb?data.map(x=>({...x,h:cbHits(cb,x.d)})).filter(x=>x.h):[];
+  if(WB.cbT)WB.cbT=new Set([...WB.cbT].filter(d=>tg.some(x=>x.d===d)));
+  const cbh=`<label class=fld>코드북으로 쓸 데이터<select id=cbSrc><option value=-1>없음</option>${opt(FILES.map((F,i)=>({d:F.D,i})),cbi)}</select></label>
+${cbi<0?'<p class=mut>변수 이름과 설명·그룹(영역)·유형·값 라벨(예: 1=남, 2=여)이 적힌 시트를 고르면 다른 데이터의 변수에 입힙니다.</p>':!cb?'<p class=err>이 데이터에서 변수 이름 열과 그룹·유형·값 라벨 열을 찾지 못했습니다. 첫 열이 변수 이름이고, 열 제목이 "그룹/영역", "유형", "값 라벨", "설명"처럼 되어 있어야 합니다.</p>':
+`<p class=wbp>변수 ${cb.names.length}개를 읽었습니다: 그룹 ${cb.ng}개, 유형 ${cb.nt}개, 값 라벨 ${cb.nl}개, 설명 ${cb.nd}개.</p>
+${tg.length?`<fieldset><legend>적용할 데이터 (일치하는 변수 수)</legend><div class=chips>${tg.map(x=>`<label class=chip><input type=checkbox data-cbt=${x.i}${(WB.cbT?WB.cbT.has(x.d):x.h>=2)?' checked':''}>${nm(x)} (${x.h})${x.d.meta?.src?' ✓':''}</label>`).join('')}</div></fieldset>
+<div class=chips style="margin:8px 0">${[['t','유형 바꾸기'],['vl','코드를 값 라벨로 바꾸기'],['g','변수 그룹 쓰기']].map(([k,t])=>`<label class=chip><input type=checkbox data-cbo=${k}${WB.vo[k]?' checked':''}>${t}</label>`).join('')}</div>
+<button type=button id=cbGo class=pri>코드북 적용</button>`:'<p class=mut>이 코드북의 변수 이름과 맞는 데이터가 없습니다.</p>'}`}`;
+  const sug=[cb&&`코드북 '${esc(shortN(FILES[cbi].D.name))}'`,fam.length&&`같은 형식 ${fam.length}개`,S.pairs.length&&`'${esc(S.pairs[0].k.ka)}'로 합치기`].filter(Boolean);
+  el.innerHTML=`<details class=wbbox${WB.open?' open':''}><summary><b>시트 연결</b><span>${sug.length?'찾음: '+sug.join(' · '):'같은 형식 쌓기 · ID로 합치기 · 코드북'}</span></summary>
+<div class=wbsec><h4>같은 형식 쌓기</h4><p class=mut>반별·월별처럼 변수가 같은 시트를 위아래로 이어 하나로 만듭니다. 따로따로 같은 분석을 하려면 분석 단계 아래 "다른 파일에 같은 과정 적용"을 쓰세요.</p>
+<div class=chips>${data.map(x=>`<label class=chip><input type=checkbox data-stk=${x.i}${stk.some(y=>y.i==x.i)?' checked':''}>${nm(x)}</label>`).join('')}</div>
+<label class=fld style="margin-top:8px">출처를 담을 열 이름<input id=stkCol type=text value="${esc(WB.sc)}" autocomplete=off></label>
+<button type=button id=stkGo class=pri${stk.length>=2?'':' disabled'}>${stk.length>=2?`${stk.length}개 쌓아서 새 데이터 만들기`:'2개 이상 고르세요'}</button></div>
+<div class=wbsec><h4>ID로 합치기</h4><p class=mut>학생정보와 성적처럼 같은 ID 열이 있는 데이터를 옆으로 붙입니다.</p>${jh}</div>
+<div class=wbsec><h4>변수 정보 (코드북)</h4>${cbh}</div>
+<p class=mut id=wbNote aria-live=polite>${esc(WB.note||'')}</p></details>`;
+  el.querySelector('details').addEventListener('toggle',e=>{WB.open=e.target.open})}
+$('#wb').addEventListener('change',e=>{const t=e.target;WB.note='';
+  if(t.dataset.stk!=null)WB.stkSel=new Set([...$('#wb').querySelectorAll('[data-stk]:checked')].map(x=>FILES[+x.dataset.stk].D));
+  else if(t.id=='jA'){WB.ja=FILES[+t.value].D;WB.jaU=true;WB.jbU=false}else if(t.id=='jB'){WB.jb=FILES[+t.value].D;WB.jbU=true}
+  else if(t.id=='jKa')WB.ka=t.value;else if(t.id=='jKb')WB.kb=t.value;else if(t.id=='jHow')WB.how=t.value;
+  else if(t.id=='cbSrc'){WB.cb=+t.value<0?null:FILES[+t.value].D;WB.cbT=null}
+  else if(t.dataset.cbt!=null)WB.cbT=new Set([...$('#wb').querySelectorAll('[data-cbt]:checked')].map(x=>FILES[+x.dataset.cbt].D));
+  else if(t.dataset.cbo)WB.vo[t.dataset.cbo]=t.checked;else return;
+  const id=t.id||'';renderWB();if(id)$('#'+id)?.focus()});
+$('#wb').addEventListener('input',e=>{if(e.target.id=='stkCol')WB.sc=e.target.value});
+$('#wb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;let r=null;
+  if(b.id=='stkGo'){const idx=[...$('#wb').querySelectorAll('[data-stk]:checked')].map(x=>+x.dataset.stk);r=stackSets(idx)}
+  else if(b.id=='jGo')r=joinSets(fIdx(WB.ja),fIdx(WB.jb),WB.ka,WB.kb,WB.how);
+  else if(b.id=='cbGo'){const ci=fIdx(WB.cb),tg=[...$('#wb').querySelectorAll('[data-cbt]:checked')].map(x=>+x.dataset.cbt);if(!tg.length){WB.note='적용할 데이터를 고르세요.';return renderWB()}
+    r=`코드북을 적용했습니다: ${cbApply(ci,tg,WB.vo).join(', ')}.${WB.vo.g?' 그룹이 있으면 정제 단계의 "그룹 평균 점수"·"그룹 합계 점수"로 영역 점수를 만들 수 있습니다.':''}`;activate(act)}
+  else return;
+  WB.note=r||'만들지 못했습니다.';renderWB();dmsg(WB.note)});
+function loadSampleWB(){const pre='중2수학_일차함수(예시).xlsx · ';let first=-1;
+  for(const[sh,rows]of Object.entries(WBS))if(setData(rows,pre+sh,false,false)&&first<0)first=FILES.length-1;
+  const n=wbDetect();if(first>=0)activate(first);
+  dmsg(`예시 통합 문서를 불러왔습니다. 반별 시트 3개(같은 형식), 학생ID로 이어지는 학생정보, 문항 영역을 적은 문항정보 시트가 있습니다. ${n}`)}
+$('#sampleWB').addEventListener('click',loadSampleWB);
 $('#sample').addEventListener('click',()=>setData(sampleRows(),SNAME,true));
 $('#pasteGo').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim())return dmsg('붙여넣은 내용이 없습니다.',true);setData(parseCSV(t),'붙여넣은 데이터',false)});
 const ds=$('#dataSec');
@@ -1863,13 +2036,13 @@ $('#dlgX').addEventListener('click',()=>{const d=$('#dlg');try{d.close()}catch{d
 $('#dX').addEventListener('click',()=>saveData('xlsx'));
 $('#dC').addEventListener('click',()=>saveData('csv'));
 $('#grid').addEventListener('click',e=>{const h=e.target.closest('.hb');if(h)return openHelp(h.dataset.help);const b=e.target.closest('.an');if(!b||!D)return;cur=b.dataset.id;renderGrid();run();if(innerWidth<1020)$('#resSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
-function vzRedraw(k){const o=opts[cur];if(ran[cur]){ran[cur].viz=o.viz;ran[cur].flip=o.flip;ran[cur].vs=o.vs}
+function vzRedraw(k){const o=opts[cur];if(ran[cur]){ran[cur].viz=o.viz;ran[cur].flips=o.flips;ran[cur].vs=o.vs}
   const r=last;$('#report').querySelectorAll('[data-viz]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.viz==k));
   $('#vzCtl').innerHTML=vizCtl(r,k,o);const out=$('#vzOut');out.style.setProperty('--vw',vzState(o).w);out.style.setProperty('--vh',vzState(o).h);out.innerHTML=vizOut(r,k,o)}
 const vzKey=()=>$('#report [data-viz][aria-pressed=true]')?.dataset.viz||last?.views?.[0]?.k;
 $('#report').addEventListener('click',e=>{if(!last?.views)return;const o=opts[cur];
   const b=e.target.closest('[data-viz]');if(b){o.viz=b.dataset.viz;return vzRedraw(o.viz)}
-  if(e.target.closest('[data-flip]')){o.flip=!o.flip;vzRedraw(vzKey());$('#report [data-flip]')?.focus();return}
+  const fb=e.target.closest('[data-flipk]');if(fb){const fk=fb.dataset.flipk;o.flips={...(o.flips||{}),[fk]:!(o.flips?.[fk])};delete o.flip;vzRedraw(vzKey());(vzKey()=='all'?$(`#vzOut [data-flipk="${fk}"]`):$('#vzCtl [data-flipk]'))?.focus();return}
   if(e.target.closest('[data-vsreset]')){delete o.vs;vzRedraw(vzKey());$('#report [data-vsreset]')?.focus()}});
 $('#report').addEventListener('input',e=>{const el=e.target.closest('[data-vs]');if(!el||!last?.views)return;const o=opts[cur];o.vs={...(o.vs||{w:1,h:1}),[el.dataset.vs]:+el.value/100};
   el.nextElementSibling.textContent=el.value+'%';if(ran[cur])ran[cur].vs=o.vs;const k=vzKey(),out=$('#vzOut');out.style.setProperty('--vw',o.vs.w);out.style.setProperty('--vh',o.vs.h);out.innerHTML=vizOut(last,k,o)});
@@ -1878,6 +2051,8 @@ $('#opts').addEventListener('change',e=>{const el=e.target,k=el.dataset.k,o=opts
   if(a.id=='reg'&&k=='y')o.xs=o.xs.filter(x=>x!=o.y);
   for(const p of a.ps)if(p.t=='lvl'&&p.of==k){const L=levels(o[k]);o[p.k]=p.k=='a'?L[0]:L[1]??L[0]}
   run();const f1=document.getElementById(el.id);if(f1&&el.id)f1.focus()});
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('[data-gk]');if(!b)return;const a=A.find(x=>x.id==cur),o=opts[cur],p=a.ps.find(q=>q.k==b.dataset.gk);
+  o[p.k]=grpAll(listFor(p.t).filter(n=>!(a.id=='reg'&&n==o.y))).get(b.dataset.grp)||[];run();$('#opts').querySelector(`[data-gk="${p.k}"][data-grp="${CSS.escape(b.dataset.grp)}"]`)?.focus()});
 $('#bX').addEventListener('click',()=>save('xlsx'));
 $('#bC').addEventListener('click',()=>save('csv'));
 $('#bH').addEventListener('click',()=>save('html'));
