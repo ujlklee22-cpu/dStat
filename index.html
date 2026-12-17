@@ -66,7 +66,18 @@ button.st[aria-current=step] b{text-decoration:underline;text-decoration-thickne
 .avail small{display:block;font-size:13px;color:var(--mut)}
 .avail button{all:unset;cursor:pointer;font-weight:600;border-bottom:2px solid var(--c)}
 .avail button:focus-visible{outline:3px solid var(--blue)}
-#clog{padding-left:22px;margin:6px 0}#clog li{margin:3px 0}
+.clogbox{border:2px solid var(--violet);border-radius:12px;background:color-mix(in srgb,var(--violet) 7%,var(--bg));padding:12px 16px 10px;margin:14px 0 18px}
+.clogbox.empty{border-style:dashed;border-color:var(--line);background:none}
+.clogh{display:flex;align-items:center;gap:10px;margin-bottom:6px}.clogh h4{margin:0}
+.clogn{font-size:12.5px;font-weight:700;color:#fff;background:var(--violet);border-radius:999px;padding:2px 10px}.clogbox.empty .clogn{background:var(--gray)}
+#clog{list-style:none;counter-reset:s;padding:0;margin:0}
+#clog li{counter-increment:s;display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:10px;align-items:start;padding:7px 4px;border-top:1px solid color-mix(in srgb,var(--violet) 22%,transparent);border-radius:6px}
+#clog li:first-child{border-top:0}
+#clog li::before{content:counter(s);grid-row:span 2;width:24px;height:24px;border-radius:50%;background:var(--violet);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+#clog li span{grid-column:2;color:var(--mut);font-size:14px}
+#clog li.none{display:block;color:var(--mut)}#clog li.none::before{display:none}
+#clog li.flash{animation:clf 1.8s ease-out}@keyframes clf{from{background:color-mix(in srgb,var(--violet) 28%,transparent)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){#clog li.flash{animation:none}}
 #prev td.na{background:color-mix(in srgb,var(--amber) 22%,transparent)}
 #prev td.bad{background:color-mix(in srgb,var(--red) 22%,transparent)}
 .verdict{border-left:8px solid var(--c);padding:4px 0 4px 14px;margin-bottom:16px}
@@ -76,7 +87,7 @@ button.pri,.btn.pri{background:var(--ink);color:var(--bg)}
 button:focus-visible,.btn:focus-within,select:focus-visible,textarea:focus-visible,.chip:focus-within{outline:3px solid var(--blue);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn input{position:absolute;opacity:0;width:1px;height:1px}
-#drop{border:2px dashed var(--line);border-radius:14px;padding:14px;margin-top:12px;color:var(--mut);font-size:14px;text-align:center}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:14px;margin-top:12px;color:var(--mut);font-size:14px;text-align:center;min-height:196px;display:grid;place-content:center}
 #drop.over{border-color:var(--blue);color:var(--blue)}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
 textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,Menlo,monospace;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
@@ -232,6 +243,7 @@ footer .in{max-width:1240px;margin:auto}
 <section id="clSec" aria-labelledby="h-cl" hidden>
 <h2 id="h-cl">데이터 정제</h2>
 <div class="verdict" id="clHead"></div>
+<div id="clogBox" class="clogbox empty" aria-live="polite"><div class="clogh"><h4 id="h-clog">정제 기록</h4><span id="clogN" class="clogn">적용 전</span></div><ol id="clog" aria-labelledby="h-clog"></ol></div>
 <div id="clIss"></div>
 <div class="row" style="margin-bottom:14px">
 <label class="fld">적용 대상<select id="clTarget"></select></label>
@@ -240,8 +252,6 @@ footer .in{max-width:1240px;margin:auto}
 <button type="button" id="reset" class="mini" style="min-height:44px">원본으로</button>
 </div>
 <div class="grid" id="cgrid"></div>
-<h4 style="margin:22px 0 4px">정제 기록</h4>
-<ol id="clog"></ol>
 <div class="acts">
 <button type="button" id="goA" class="pri">분석 단계로</button>
 <button type="button" id="dX" hidden>정제된 데이터 (.xlsx)</button>
@@ -1697,7 +1707,9 @@ function renderClean(){
   $('#clIss').innerHTML=figsHTML(P)+issuesHTML(P,log.length?'탐색 결과 (지금까지 정제 반영)':'탐색 결과')+'<h4 style="margin-top:22px">정제 방법</h4><p class=mut style="margin-top:0">문제 옆 버튼을 누르면 그 변수와 방법이 바로 선택됩니다.</p>';
   const rec=new Set(P.iss.filter(x=>!t||x.col==t||x.col=='(전체 행)').flatMap(x=>x.m));
   $('#cgrid').innerHTML=CM.map(m=>{const r=op(m.id,t,true,$('#clVal').value);return `<button type=button class="an${rec.has(m.id)?' rec':''}" id="cm-${m.id}" data-cm="${m.id}" style="--c:var(--${clHi==m.id?'red':'violet'})"${r.n?'':' disabled'}><span class=ic><svg viewBox="0 0 32 32" aria-hidden=true>${m.ic}</svg></span><b>${m.name}</b><span>${r.n?`${m.sub} · ${r.n}건 해당`:m.id=='fixed'&&!$('#clVal').value.trim()?'위 칸에 채울 값을 먼저 입력하세요':m.id=='fixed'?'해당 없음 (수치형 변수에는 숫자만 넣을 수 있어요)':'해당 없음'}</span>${rec.has(m.id)&&(r.n||m.id=='fixed')?'<span class=tag>추천</span>':''}</button>`}).join('');
-  $('#clog').innerHTML=log.length?log.map(l=>`<li>${esc(l)}</li>`).join(''):'<li class=mut style="list-style:none;margin-left:-22px">아직 적용한 정제가 없습니다. 원본 데이터로 분석합니다.</li>';
+  const grew=log.length>(renderClean.n??log.length);renderClean.n=log.length;
+  $('#clogBox').classList.toggle('empty',!log.length);$('#clogN').textContent=log.length?`${log.length}단계 적용됨`:'적용 전';
+  $('#clog').innerHTML=log.length?log.map((l,i)=>{const k=l.indexOf(':');return `<li${grew&&i==log.length-1?' class=flash':''}><b>${esc(k>0?l.slice(0,k):l)}</b>${k>0?`<span>${esc(l.slice(k+1).trim())}</span>`:''}</li>`}).join(''):'<li class=none>아직 적용한 정제가 없습니다. 원본 데이터로 분석합니다.</li>';
   $('#undo').disabled=!hst.length;$('#reset').disabled=!hst.length;
   $('#sc').textContent=log.length?`${log.length}단계 적용`:P.fix+P.check?'필요':'필요 없음';
   const sv=!(window.claude&&!dl);$('#dC').hidden=!sv||!log.length;$('#dX').hidden=!sv||!log.length||typeof XLSX=='undefined'}
